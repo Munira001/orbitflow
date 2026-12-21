@@ -10,6 +10,7 @@ Built for **Stellar Hacks: Full Orbit (2026)** — designed for global agencies,
 
 | Artifact | Value / Explorer Link |
 | --- | --- |
+| **Live App (Vercel)** | https://orbitflow-taupe.vercel.app |
 | **Network** | Stellar Testnet (Protocol 30 — *Bell*) |
 | **Soroban Contract ID** | `CCYLKXZTIISWNRBT4YQMHBD7XRPC4MSID5VPX2RNUNZACQFNFV3QJCS6` |
 | **Stellar Expert** | https://stellar.expert/explorer/testnet/contract/CCYLKXZTIISWNRBT4YQMHBD7XRPC4MSID5VPX2RNUNZACQFNFV3QJCS6 |
@@ -43,7 +44,7 @@ OrbitFlow solves all four in **one Soroban smart contract**:
 
 ### 1. Clone & Install
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/Munira001/orbitflow.git
 cd orbitflow
 npm run install:web
 cp web/.env.example web/.env.local
@@ -52,7 +53,7 @@ cp web/.env.example web/.env.local
 ### 2. Environment Variables (`web/.env.example`)
 Public Testnet contract and account IDs are pre-populated in `web/.env.example` so the app runs immediately for read-only treasury inspection, live x402 RPC proof verification, and wallet connection.
 
-To execute live Testnet write transactions from the built-in demo buttons (`/api/x402/pay`, `/api/treasury/*`), fund Testnet accounts via Friendbot and set `ADMIN_SECRET`, `AGENT_SECRET`, and `CUSTOMER_SECRET` in `web/.env.local` (never commit secrets).
+To execute live Testnet write transactions from the built-in demo buttons (`/api/x402/pay`, `/api/treasury/*`), fund Testnet accounts via Friendbot and set `ORBIT_ADMIN_SECRET`, `ORBIT_AGENT_SECRET`, and `ORBIT_CUSTOMER_SECRET` in `web/.env.local` (never commit secrets).
 
 ### 3. Start the App (One Command)
 ```bash
