@@ -1,7 +1,16 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-import { ChevronDown, Wallet } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import {
+  Check,
+  ChevronDown,
+  Copy,
+  ExternalLink,
+  LogOut,
+  Wallet,
+  X,
+} from "lucide-react";
+import { StellarLogo } from "./BrandLogos";
 
 interface WalletConnectButtonProps {
   connectedAddress: string | null;
@@ -10,11 +19,71 @@ interface WalletConnectButtonProps {
   variant?: "emerald" | "outline";
 }
 
+interface WalletEntry {
+  id: string;
+  name: string;
+  type: string;
+  url: string;
+  isAvailable: boolean;
+}
+
+const FALLBACK_WALLETS: WalletEntry[] = [
+  {
+    id: "freighter",
+    name: "Freighter / Varial",
+    type: "Browser Extension",
+    url: "https://www.freighter.app/",
+    isAvailable: false,
+  },
+  {
+    id: "xbull",
+    name: "xBull Wallet",
+    type: "Extension & Web",
+    url: "https://xbull.app/",
+    isAvailable: true,
+  },
+  {
+    id: "albedo",
+    name: "Albedo",
+    type: "Web Signer (No Install)",
+    url: "https://albedo.link/",
+    isAvailable: true,
+  },
+  {
+    id: "lobstr",
+    name: "LOBSTR",
+    type: "Browser & Mobile",
+    url: "https://lobstr.co/",
+    isAvailable: false,
+  },
+  {
+    id: "ledger",
+    name: "Ledger",
+    type: "Hardware Wallet",
+    url: "https://www.ledger.com/",
+    isAvailable: false,
+  },
+  {
+    id: "hana",
+    name: "Hana Wallet",
+    type: "Browser Extension",
+    url: "https://hanawallet.io/",
+    isAvailable: false,
+  },
+  {
+    id: "rabet",
+    name: "Rabet",
+    type: "Browser Extension",
+    url: "https://rabet.io/",
+    isAvailable: false,
+  },
+];
+
 function shortAddr(addr: string) {
   return `${addr.slice(0, 4)}…${addr.slice(-4)}`;
 }
 
-let kitInitialized = false;
+let kitReady = false;
 
 export function WalletConnectButton({
   connectedAddress,
@@ -22,17 +91,13 @@ export function WalletConnectButton({
   onDisconnect,
   variant = "emerald",
 }: WalletConnectButtonProps) {
-  const [busy, setBusy] = useState(false);
-  const mountedRef = useRef(true);
+  const [open, setOpen] = useState(false);
+  const [wallets, setWallets] = useState<WalletEntry[]>(FALLBACK_WALLETS);
+  const [connectingId, setConnectingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
-
-  async function ensureKit() {
+  async function initKit() {
     const [{ StellarWalletsKit }, { defaultModules }, { Networks }] =
       await Promise.all([
         import("@creit.tech/stellar-wallets-kit/sdk"),
@@ -40,41 +105,69 @@ export function WalletConnectButton({
         import("@creit.tech/stellar-wallets-kit/types"),
       ]);
 
-    if (!kitInitialized) {
+    if (!kitReady) {
       StellarWalletsKit.init({
         modules: defaultModules(),
         network: Networks.TESTNET,
       });
-      kitInitialized = true;
+      kitReady = true;
     }
     return StellarWalletsKit;
   }
 
-  async function handleClick() {
-    setBusy(true);
+  useEffect(() => {
+    if (!open || connectedAddress) return;
+    let active = true;
+    initKit()
+      .then((kit) => kit.refreshSupportedWallets())
+      .then((supported) => {
+        if (!active || !Array.isArray(supported) || supported.length === 0) return;
+        const mapped: WalletEntry[] = supported.slice(0, 8).map((w) => ({
+          id: w.id,
+          name: w.name,
+          type: w.isAvailable ? "Ready to connect" : "Install wallet",
+          url: w.url || "https://stellar.org/wallets",
+          isAvailable: Boolean(w.isAvailable),
+        }));
+        setWallets(mapped);
+      })
+      .catch(() => {
+        // Keep clean fallback list if browser blocks extension probing
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, connectedAddress]);
+
+  async function handleSelectWallet(wallet: WalletEntry) {
+    setError(null);
+    setConnectingId(wallet.id);
     try {
-      const kit = await ensureKit();
-      if (connectedAddress) {
-        await kit.profileModal();
-        try {
-          const { address } = await kit.getAddress();
-          if (!address && mountedRef.current) {
-            onDisconnect();
-          }
-        } catch {
-          if (mountedRef.current) onDisconnect();
-        }
+      const kit = await initKit();
+      kit.setWallet(wallet.id);
+      const { address } = await kit.getAddress();
+      if (address) {
+        onConnectWallet(address);
+        setOpen(false);
       } else {
-        const res = await kit.authModal();
-        if (res?.address && mountedRef.current) {
-          onConnectWallet(res.address);
-        }
+        setError(`No address returned from ${wallet.name}.`);
       }
-    } catch {
-      // User closed modal or cancelled wallet selection
+    } catch (e) {
+      const msg =
+        e instanceof Error
+          ? e.message
+          : `${wallet.name} could not connect. Make sure it is installed and unlocked.`;
+      setError(msg);
     } finally {
-      if (mountedRef.current) setBusy(false);
+      setConnectingId(null);
     }
+  }
+
+  function handleCopy() {
+    if (!connectedAddress) return;
+    navigator.clipboard.writeText(connectedAddress);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
   }
 
   const styleClass =
@@ -83,26 +176,147 @@ export function WalletConnectButton({
       : "bg-white dark:bg-[#141416] text-[#18181B] dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900";
 
   return (
-    <button
-      type="button"
-      disabled={busy}
-      onClick={handleClick}
-      className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-[13px] font-medium transition-all active:scale-[0.98] disabled:opacity-60 ${styleClass}`}
-    >
-      {connectedAddress ? (
-        <>
-          <span className="w-2 h-2 rounded-full bg-emerald-300" />
-          <span className="font-mono text-[12px]">
-            {shortAddr(connectedAddress)}
-          </span>
-          <ChevronDown className="w-3.5 h-3.5 opacity-80" />
-        </>
-      ) : (
-        <>
-          <Wallet className="w-3.5 h-3.5" />
-          <span>{busy ? "Opening…" : "Connect Wallet"}</span>
-        </>
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setError(null);
+          setOpen(true);
+        }}
+        className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-[13px] font-medium transition-all active:scale-[0.98] ${styleClass}`}
+      >
+        {connectedAddress ? (
+          <>
+            <span className="w-2 h-2 rounded-full bg-emerald-300" />
+            <span className="font-mono text-[12px]">
+              {shortAddr(connectedAddress)}
+            </span>
+            <ChevronDown className="w-3.5 h-3.5 opacity-80" />
+          </>
+        ) : (
+          <>
+            <Wallet className="w-3.5 h-3.5" />
+            <span>Connect Wallet</span>
+          </>
+        )}
+      </button>
+
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-black/45 backdrop-blur-xs"
+            onClick={() => setOpen(false)}
+          />
+          <div className="relative z-10 w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] shadow-[0_32px_70px_-20px_rgba(0,0,0,0.35)] overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-100 dark:border-zinc-800">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-900/60 flex items-center justify-center text-[#047857] dark:text-emerald-400">
+                  <StellarLogo className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-sm font-semibold text-[#18181B] dark:text-white">
+                    Connect Stellar Wallet
+                  </div>
+                  <div className="text-[11px] font-mono text-zinc-400">
+                    Powered by Stellar Wallets Kit · Testnet
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-[#18181B] dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {connectedAddress ? (
+              <div className="p-5 space-y-4">
+                <div className="p-3.5 rounded-xl bg-zinc-50 dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                    Connected Stellar Account
+                  </div>
+                  <div className="mt-1.5 flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs text-[#18181B] dark:text-zinc-100 truncate">
+                      {connectedAddress}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopy}
+                      className="p-1.5 rounded-md text-zinc-400 hover:text-[#18181B] dark:hover:text-white"
+                    >
+                      {copied ? (
+                        <Check className="w-3.5 h-3.5 text-[#047857]" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDisconnect();
+                    setOpen(false);
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-zinc-200 dark:border-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-900"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  Disconnect Wallet
+                </button>
+              </div>
+            ) : (
+              <div className="p-4 space-y-2 max-h-[65vh] overflow-y-auto">
+                {wallets.map((w) => (
+                  <div
+                    key={w.id}
+                    className="flex items-center justify-between p-3 rounded-xl border border-zinc-200/90 dark:border-zinc-800 hover:border-emerald-300 dark:hover:border-emerald-800 bg-white dark:bg-[#161619] transition"
+                  >
+                    <button
+                      type="button"
+                      disabled={connectingId !== null}
+                      onClick={() => handleSelectWallet(w)}
+                      className="flex-1 flex items-center justify-between text-left gap-3 pr-2"
+                    >
+                      <div>
+                        <div className="text-[13px] font-semibold text-[#18181B] dark:text-white">
+                          {connectingId === w.id ? `Connecting ${w.name}…` : w.name}
+                        </div>
+                        <div className="text-[11px] text-zinc-500">{w.type}</div>
+                      </div>
+                      <span
+                        className={`font-mono text-[10px] px-2 py-0.5 rounded-full ${
+                          w.isAvailable
+                            ? "bg-emerald-50 dark:bg-emerald-950/60 text-[#047857] dark:text-emerald-300"
+                            : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500"
+                        }`}
+                      >
+                        {w.isAvailable ? "Ready" : "Connect"}
+                      </span>
+                    </button>
+                    <a
+                      href={w.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={`Get ${w.name}`}
+                      className="p-1.5 rounded-lg text-zinc-400 hover:text-[#047857] dark:hover:text-emerald-400"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
+                ))}
+
+                {error && (
+                  <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/50 text-[11px] text-amber-900 dark:text-amber-300">
+                    {error}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
       )}
-    </button>
+    </>
   );
 }
