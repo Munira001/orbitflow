@@ -1,0 +1,1366 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  Activity,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Check,
+  Copy,
+  CreditCard,
+  LayoutDashboard,
+  Lock,
+  Moon,
+  Plus,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  Sun,
+  Terminal,
+  Unlock,
+} from "lucide-react";
+import type { ActivityProof, TreasuryResponse } from "@/types/treasury";
+import { LandingView } from "./LandingView";
+
+type TabId = "overview" | "receive" | "agent" | "ledger";
+
+function fmtXlm(val: number): string {
+  return val.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function shortAddr(addr: string): string {
+  if (!addr || addr.length < 14) return addr;
+  return `${addr.slice(0, 6)}…${addr.slice(-6)}`;
+}
+
+export function OrbitFlowApp() {
+  const [dark, setDark] = useState(false);
+  const [view, setView] = useState<"landing" | "app">("landing");
+  const [tab, setTab] = useState<TabId>("overview");
+  const [selectedPreset, setSelectedPreset] = useState<"AiApp" | "Agency">("AiApp");
+
+  const [data, setData] = useState<TreasuryResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [proofs, setProofs] = useState<ActivityProof[]>([]);
+  const [copiedText, setCopiedText] = useState<string | null>(null);
+
+  // Split editor state
+  const [opPct, setOpPct] = useState(70);
+  const [yieldPct, setYieldPct] = useState(20);
+  const [taxPct, setTaxPct] = useState(10);
+
+  // Customer registration & x402 billing state
+  const [newCustomerId, setNewCustomerId] = useState("1004");
+  const [newCustomerLabel, setNewCustomerLabel] = useState("Enterprise AI Copilot");
+  const [payCustomerId, setPayCustomerId] = useState(1001);
+  const [payAmount, setPayAmount] = useState("25");
+  const [x402Trace, setX402Trace] = useState<{
+    challenge: unknown;
+    settlement?: { hash: string; explorerUrl: string; amount_xlm: number };
+    unlocked?: unknown;
+  } | null>(null);
+
+  // Agent policy state
+  const [perTxCap, setPerTxCap] = useState("50");
+  const [dailyCap, setDailyCap] = useState("150");
+  const [customAgentAmount, setCustomAgentAmount] = useState("8");
+
+  // Ledger filter
+  const [ledgerFilter, setLedgerFilter] = useState<"all" | "deposits" | "agent">("all");
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (dark) {
+      root.classList.add("dark");
+    } else {
+      root.classList.remove("dark");
+    }
+  }, [dark]);
+
+  const fetchState = useCallback(async () => {
+    try {
+      const res = await fetch("/api/treasury/state", { cache: "no-store" });
+      const json: TreasuryResponse = await res.json();
+      if (json.ok) {
+        setData(json);
+        setSelectedPreset(json.state.preset);
+        setOpPct(Math.round(json.state.splits.operating_bps / 100));
+        setYieldPct(Math.round(json.state.splits.yield_bps / 100));
+        setTaxPct(Math.round(json.state.splits.tax_bps / 100));
+        setPerTxCap(String(json.state.agent_policy.per_tx_limit_xlm));
+        setDailyCap(String(json.state.agent_policy.daily_limit_xlm));
+        if (json.customers.length > 0) {
+          const maxId = Math.max(...json.customers.map((c) => c.customer_id));
+          setNewCustomerId(String(maxId + 1));
+        }
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchState();
+  }, [fetchState]);
+
+  const addProof = (proof: Omit<ActivityProof, "id" | "timestamp">) => {
+    setProofs((prev) => [
+      {
+        ...proof,
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: new Date().toLocaleTimeString(),
+      },
+      ...prev.slice(0, 14),
+    ]);
+  };
+
+  const copyToClipboard = (val: string) => {
+    navigator.clipboard.writeText(val);
+    setCopiedText(val);
+    setTimeout(() => setCopiedText(null), 1500);
+  };
+
+  const applyPreset = async (preset: "AiApp" | "Agency") => {
+    const nextOp = preset === "Agency" ? 60 : 70;
+    const nextYield = preset === "Agency" ? 25 : 20;
+    const nextTax = preset === "Agency" ? 15 : 10;
+    setSelectedPreset(preset);
+    setOpPct(nextOp);
+    setYieldPct(nextYield);
+    setTaxPct(nextTax);
+
+    setBusyAction("splits");
+    try {
+      const res = await fetch("/api/treasury/splits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          preset,
+          operating_bps: nextOp * 100,
+          yield_bps: nextYield * 100,
+          tax_bps: nextTax * 100,
+        }),
+      });
+      const json = await res.json();
+      if (json.ok) {
+        addProof({
+          title: `Switched to ${preset === "Agency" ? "Agency" : "AI App"} Preset`,
+          status: "SETTLED",
+          detail: `On-chain split rules updated to ${nextOp}% / ${nextYield}% / ${nextTax}%`,
+          hash: json.hash,
+          explorerUrl: json.explorerUrl,
+        });
+        await fetchState();
+      } else {
+        addProof({
+          title: "Split Update Rejected",
+          status: "BLOCKED",
+          detail: json.message || json.error || "Invalid split configuration",
+        });
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const saveCustomSplits = async () => {
+    if (opPct + yieldPct + taxPct !== 100) {
+      addProof({
+        title: "Invalid Split Ratio",
+        status: "BLOCKED",
+        detail: `Percentages must total 100% (currently ${opPct + yieldPct + taxPct}%).`,
+      });
+      return;
+    }
+    setBusyAction("splits");
+    try {
+      const res = await fetch("/api/treasury/splits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          preset: selectedPreset,
+          operating_bps: opPct * 100,
+          yield_bps: yieldPct * 100,
+          tax_bps: taxPct * 100,
+        }),
+      });
+      const json = await res.json();
+      if (json.ok) {
+        addProof({
+          title: "Updated Treasury Split Rules",
+          status: "SETTLED",
+          detail: `Operating ${opPct}% · Yield ${yieldPct}% · Tax ${taxPct}%`,
+          hash: json.hash,
+          explorerUrl: json.explorerUrl,
+        });
+        await fetchState();
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const toggleFreeze = async () => {
+    if (!data) return;
+    const nextFrozen = !data.state.frozen;
+    setBusyAction("freeze");
+    try {
+      const res = await fetch("/api/treasury/freeze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ frozen: nextFrozen }),
+      });
+      const json = await res.json();
+      if (json.ok) {
+        addProof({
+          title: nextFrozen ? "Emergency Vault Freeze Activated" : "Vault Unfrozen",
+          status: "SETTLED",
+          detail: nextFrozen
+            ? "All autonomous AI agent spending is halted on-chain."
+            : "Autonomous AI agent spending resumed within policy limits.",
+          hash: json.hash,
+          explorerUrl: json.explorerUrl,
+        });
+        await fetchState();
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleRegisterCustomer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusyAction("customer");
+    try {
+      const res = await fetch("/api/treasury/customer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customer_id: Number(newCustomerId),
+          label: newCustomerLabel,
+        }),
+      });
+      const json = await res.json();
+      if (json.ok) {
+        addProof({
+          title: `Registered Customer #${json.customer_id}`,
+          status: "SETTLED",
+          detail: `${json.label} · Muxed ${shortAddr(json.muxed_address)}`,
+          hash: json.hash,
+          explorerUrl: json.explorerUrl,
+        });
+        setNewCustomerLabel("");
+        await fetchState();
+      } else {
+        addProof({
+          title: "Customer Registration Failed",
+          status: "BLOCKED",
+          detail: json.message || json.error,
+        });
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleRunX402Payment = async () => {
+    setBusyAction("x402");
+    try {
+      // Step 1: Hit real HTTP 402 Payment Required challenge
+      const challengeRes = await fetch(
+        `/api/x402/inference?customer_id=${payCustomerId}&amount_xlm=${payAmount}`
+      );
+      const challengeJson = await challengeRes.json();
+      setX402Trace({ challenge: challengeJson });
+
+      // Step 2: Settle real Stellar Testnet Soroban receive_payment()
+      const payRes = await fetch("/api/x402/pay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customer_id: payCustomerId,
+          amount_xlm: Number(payAmount),
+          reference: `x402:cid-${payCustomerId}`,
+        }),
+      });
+      const payJson = await payRes.json();
+      if (!payJson.ok) {
+        addProof({
+          title: "x402 Settlement Rejected",
+          status: "BLOCKED",
+          detail: payJson.message || payJson.error,
+        });
+        return;
+      }
+
+      // Step 3: Retry protected x402 endpoint with verified on-chain tx hash proof
+      const unlockRes = await fetch(
+        `/api/x402/inference?customer_id=${payCustomerId}&amount_xlm=${payAmount}`,
+        { headers: { "X-Payment-Proof": payJson.hash } }
+      );
+      const unlockJson = await unlockRes.json();
+
+      setX402Trace({
+        challenge: challengeJson,
+        settlement: {
+          hash: payJson.hash,
+          explorerUrl: payJson.explorerUrl,
+          amount_xlm: Number(payAmount),
+        },
+        unlocked: unlockJson,
+      });
+
+      addProof({
+        title: `x402 Payment Settled (${payAmount} XLM)`,
+        status: "SETTLED",
+        detail: `Customer #${payCustomerId} · Auto-split into Operating, Yield & Tax jars on Stellar Testnet`,
+        hash: payJson.hash,
+        explorerUrl: payJson.explorerUrl,
+      });
+      await fetchState();
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleUpdatePolicy = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusyAction("policy");
+    try {
+      const res = await fetch("/api/treasury/policy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          per_tx_limit_xlm: Number(perTxCap),
+          daily_limit_xlm: Number(dailyCap),
+        }),
+      });
+      const json = await res.json();
+      if (json.ok) {
+        addProof({
+          title: "Updated Agent Spending Policy",
+          status: "SETTLED",
+          detail: `Per-tx cap ${perTxCap} XLM · Daily cap ${dailyCap} XLM enforced on-chain`,
+          hash: json.hash,
+          explorerUrl: json.explorerUrl,
+        });
+        await fetchState();
+      } else {
+        addProof({
+          title: "Policy Update Rejected",
+          status: "BLOCKED",
+          detail: json.message || json.error,
+        });
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleAgentSpend = async (
+    scenario: "valid" | "over_limit" | "unapproved_payee",
+    amountXlm: number
+  ) => {
+    setBusyAction(`agent-${scenario}`);
+    try {
+      const res = await fetch("/api/treasury/agent-spend", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scenario, amount_xlm: amountXlm }),
+      });
+      const json = await res.json();
+      if (json.ok) {
+        addProof({
+          title: `Agent Spend Settled (${amountXlm} XLM)`,
+          status: "SETTLED",
+          detail: `Paid allowlisted x402 vendor ${shortAddr(json.payee)} out of Operating Cash`,
+          hash: json.hash,
+          explorerUrl: json.explorerUrl,
+        });
+        await fetchState();
+      } else {
+        addProof({
+          title: `On-Chain Guardrail Blocked Spend (${json.code})`,
+          status: "BLOCKED",
+          detail: json.message || "Rejected by Soroban smart contract",
+        });
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  if (view === "landing") {
+    return (
+      <LandingView
+        data={data}
+        dark={dark}
+        onToggleDark={() => setDark((d) => !d)}
+        selectedPreset={selectedPreset}
+        onSelectPreset={setSelectedPreset}
+        onEnterApp={() => setView("app")}
+      />
+    );
+  }
+
+  const filteredLedger = (data?.ledger || []).filter((e) => {
+    if (ledgerFilter === "deposits") return e.kind === 0;
+    if (ledgerFilter === "agent") return e.kind === 1;
+    return true;
+  });
+
+  const navItems: Array<{ id: TabId; label: string; icon: React.ReactNode }> = [
+    { id: "overview", label: "Overview", icon: <LayoutDashboard className="w-4 h-4" /> },
+    { id: "receive", label: "Receive & x402", icon: <ArrowDownLeft className="w-4 h-4" /> },
+    { id: "agent", label: "Agent Controls", icon: <CreditCard className="w-4 h-4" /> },
+    { id: "ledger", label: "Audit Ledger", icon: <Activity className="w-4 h-4" /> },
+  ];
+
+  const dailyUsedPct = data
+    ? Math.min(
+        100,
+        Math.round(
+          (data.state.agent_policy.spent_today_xlm /
+            Math.max(1, data.state.agent_policy.daily_limit_xlm)) *
+            100
+        )
+      )
+    : 0;
+
+  return (
+    <div className="min-h-screen flex bg-[#FAFAF9] dark:bg-[#0A0A0B] text-[#111113] dark:text-[#F4F4F5]">
+      {/* Slim Monochrome Left Sidebar — Midday 20% touch */}
+      <aside className="w-60 shrink-0 hidden md:flex flex-col border-r border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#111113]">
+        <div className="h-16 px-5 flex items-center justify-between border-b border-zinc-200/80 dark:border-zinc-800/80">
+          <button
+            onClick={() => setView("landing")}
+            className="flex items-center gap-2.5 text-left"
+          >
+            <div className="w-6 h-6 rounded-[4px] bg-[#111113] dark:bg-[#F4F4F5] flex items-center justify-center">
+              <div className="w-2.5 h-2.5 rounded-full border-[1.5px] border-white dark:border-[#0A0A0B]" />
+            </div>
+            <span className="font-semibold tracking-tight text-sm">OrbitFlow</span>
+          </button>
+          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400">
+            P30
+          </span>
+        </div>
+
+        <nav className="flex-1 p-3 space-y-1">
+          {navItems.map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setTab(item.id)}
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium transition-colors ${
+                  active
+                    ? "bg-zinc-100 dark:bg-zinc-800/80 text-[#111113] dark:text-white"
+                    : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-100"
+                }`}
+              >
+                {item.icon}
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="p-4 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-3">
+          <div className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 space-y-1">
+            <div className="flex items-center justify-between">
+              <span>NETWORK</span>
+              <span className="text-emerald-700 dark:text-emerald-400">TESTNET</span>
+            </div>
+            {data && (
+              <a
+                href={data.contract_explorer_url}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center justify-between hover:underline"
+              >
+                <span>CONTRACT</span>
+                <span className="inline-flex items-center gap-0.5">
+                  {data.contract_id.slice(0, 5)}…{data.contract_id.slice(-4)}
+                  <ArrowUpRight className="w-3 h-3" />
+                </span>
+              </a>
+            )}
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content Shell */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top Bar */}
+        <header className="h-16 px-4 sm:px-8 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/80 dark:bg-[#111113]/80 backdrop-blur flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <h1 className="text-sm font-semibold truncate">
+              {navItems.find((n) => n.id === tab)?.label}
+            </h1>
+            <div className="hidden sm:inline-flex items-center rounded-md border border-zinc-200 dark:border-zinc-800 p-0.5 text-[11px]">
+              <button
+                disabled={busyAction !== null}
+                onClick={() => applyPreset("AiApp")}
+                className={`px-2.5 py-1 rounded font-medium transition-colors ${
+                  selectedPreset === "AiApp"
+                    ? "bg-[#111113] text-white dark:bg-[#F4F4F5] dark:text-[#0A0A0B]"
+                    : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
+                }`}
+              >
+                AI App
+              </button>
+              <button
+                disabled={busyAction !== null}
+                onClick={() => applyPreset("Agency")}
+                className={`px-2.5 py-1 rounded font-medium transition-colors ${
+                  selectedPreset === "Agency"
+                    ? "bg-[#111113] text-white dark:bg-[#F4F4F5] dark:text-[#0A0A0B]"
+                    : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
+                }`}
+              >
+                Agency
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={fetchState}
+              disabled={loading || busyAction !== null}
+              title="Refresh on-chain state"
+              className="p-2 rounded-md border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            </button>
+
+            <button
+              onClick={toggleFreeze}
+              disabled={!data || busyAction !== null}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+                data?.state.frozen
+                  ? "bg-red-600 text-white border-red-600 hover:bg-red-700"
+                  : "border-zinc-300 dark:border-zinc-700 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+              }`}
+            >
+              {data?.state.frozen ? (
+                <>
+                  <Unlock className="w-3.5 h-3.5" />
+                  {busyAction === "freeze" ? "Unfreezing…" : "Vault Frozen · Unfreeze"}
+                </>
+              ) : (
+                <>
+                  <Lock className="w-3.5 h-3.5" />
+                  {busyAction === "freeze" ? "Freezing…" : "Freeze Vault"}
+                </>
+              )}
+            </button>
+
+            <button
+              onClick={() => setDark((d) => !d)}
+              aria-label="Toggle theme"
+              className="p-2 rounded-md border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors"
+            >
+              {dark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+        </header>
+
+        {/* Mobile Tab Switcher */}
+        <div className="flex md:hidden border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] px-2 overflow-x-auto">
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              onClick={() => setTab(item.id)}
+              className={`flex items-center gap-1.5 px-3 py-2.5 text-xs font-medium border-b-2 whitespace-nowrap ${
+                tab === item.id
+                  ? "border-[#111113] dark:border-white text-[#111113] dark:text-white"
+                  : "border-transparent text-zinc-500"
+              }`}
+            >
+              {item.icon}
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Workspace Content */}
+        <main className="flex-1 p-4 sm:p-8 max-w-6xl w-full mx-auto space-y-6">
+          {/* Live On-Chain Action Toast Banner */}
+          {proofs.length > 0 && (
+            <div
+              className={`rounded-lg border px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs ${
+                proofs[0].status === "SETTLED"
+                  ? "border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-950 dark:text-emerald-200"
+                  : "border-red-200 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/30 text-red-950 dark:text-red-200"
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                {proofs[0].status === "SETTLED" ? (
+                  <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+                ) : (
+                  <ShieldAlert className="w-4 h-4 shrink-0 text-red-600 dark:text-red-400" />
+                )}
+                <div>
+                  <span className="font-semibold">{proofs[0].title}</span>
+                  <span className="mx-2 opacity-40">·</span>
+                  <span className="opacity-85">{proofs[0].detail}</span>
+                </div>
+              </div>
+              {proofs[0].explorerUrl && (
+                <a
+                  href={proofs[0].explorerUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 font-mono underline underline-offset-2"
+                >
+                  Verify on Stellar Expert
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </a>
+              )}
+            </div>
+          )}
+
+          {/* TAB 1: OVERVIEW */}
+          {tab === "overview" && data && (
+            <div className="space-y-6">
+              {/* Top Metric Strip */}
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div className="md:col-span-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-5">
+                  <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    Total On-Chain Treasury
+                  </div>
+                  <div className="mt-2 text-3xl font-semibold font-mono tabular-nums tracking-tight">
+                    {fmtXlm(data.state.balances_xlm.total)}{" "}
+                    <span className="text-sm font-normal text-zinc-500">XLM</span>
+                  </div>
+                  <div className="mt-2 text-xs text-zinc-500 dark:text-zinc-400 flex items-center gap-3">
+                    <span>Received: {fmtXlm(data.state.total_received_xlm)} XLM</span>
+                    <span>·</span>
+                    <span>Agent Spent: {fmtXlm(data.state.total_agent_spent_xlm)} XLM</span>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-5">
+                  <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    Agent Daily Usage
+                  </div>
+                  <div className="mt-2 text-2xl font-semibold font-mono tabular-nums">
+                    {fmtXlm(data.state.agent_policy.spent_today_xlm)}{" "}
+                    <span className="text-xs font-normal text-zinc-500">
+                      / {fmtXlm(data.state.agent_policy.daily_limit_xlm)}
+                    </span>
+                  </div>
+                  <div className="mt-3 h-1.5 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+                    <div
+                      className="h-full bg-[#111113] dark:bg-[#F4F4F5] transition-all"
+                      style={{ width: `${dailyUsedPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-5">
+                  <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    Contract Status
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        data.state.frozen ? "bg-red-500" : "bg-emerald-600"
+                      }`}
+                    />
+                    <span className="text-lg font-semibold">
+                      {data.state.frozen ? "Frozen" : "Operational"}
+                    </span>
+                  </div>
+                  <div className="mt-2 text-xs font-mono text-zinc-500 dark:text-zinc-400">
+                    {data.state.tx_count} verified ledger entries
+                  </div>
+                </div>
+              </div>
+
+              {/* 3 Live Treasury Jars */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                      Operating Cash
+                    </span>
+                    <span className="text-xs font-mono px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900">
+                      {data.state.splits.operating_bps / 100}%
+                    </span>
+                  </div>
+                  <div className="mt-3 text-2xl font-semibold font-mono tabular-nums">
+                    {fmtXlm(data.state.balances_xlm.operating)} XLM
+                  </div>
+                  <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+                    Active liquidity available for autonomous AI agent x402 vendor payments.
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                      Yield Reserve
+                    </span>
+                    <span className="text-xs font-mono px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300">
+                      {data.state.splits.yield_bps / 100}% · ~4.8% APY
+                    </span>
+                  </div>
+                  <div className="mt-3 text-2xl font-semibold font-mono tabular-nums">
+                    {fmtXlm(data.state.balances_xlm.yield_reserve)} XLM
+                  </div>
+                  <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+                    Ring-fenced reserve isolated from agent keys; ready for Blend / DeFindex sweep.
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                      Tax Vault
+                    </span>
+                    <span className="text-xs font-mono px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900">
+                      {data.state.splits.tax_bps / 100}%
+                    </span>
+                  </div>
+                  <div className="mt-3 text-2xl font-semibold font-mono tabular-nums">
+                    {fmtXlm(data.state.balances_xlm.tax_vault)} XLM
+                  </div>
+                  <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+                    Admin-only compliance jar automatically partitioned on every incoming payment.
+                  </p>
+                </div>
+              </div>
+
+              {/* On-Chain Split Rule Editor */}
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-sm font-semibold">Automated Split Rules (On-Chain)</h2>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                      Every incoming customer or x402 payment splits atomically inside Soroban.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3 text-xs">
+                    <label className="flex items-center gap-1.5">
+                      <span className="text-zinc-500">Operating</span>
+                      <input
+                        type="number"
+                        value={opPct}
+                        onChange={(e) => setOpPct(Number(e.target.value))}
+                        className="w-16 px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-transparent font-mono text-right"
+                      />
+                      %
+                    </label>
+                    <label className="flex items-center gap-1.5">
+                      <span className="text-zinc-500">Yield</span>
+                      <input
+                        type="number"
+                        value={yieldPct}
+                        onChange={(e) => setYieldPct(Number(e.target.value))}
+                        className="w-16 px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-transparent font-mono text-right"
+                      />
+                      %
+                    </label>
+                    <label className="flex items-center gap-1.5">
+                      <span className="text-zinc-500">Tax</span>
+                      <input
+                        type="number"
+                        value={taxPct}
+                        onChange={(e) => setTaxPct(Number(e.target.value))}
+                        className="w-16 px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-transparent font-mono text-right"
+                      />
+                      %
+                    </label>
+                    <button
+                      onClick={saveCustomSplits}
+                      disabled={busyAction !== null}
+                      className="px-3.5 py-1.5 rounded-md font-medium bg-[#111113] text-white dark:bg-[#F4F4F5] dark:text-[#0A0A0B] hover:opacity-90 disabled:opacity-50"
+                    >
+                      {busyAction === "splits" ? "Saving…" : "Save On-Chain"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Recent On-Chain Activity Table (Midday style) */}
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+                  <h2 className="text-xs font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    Recent On-Chain Ledger Entries
+                  </h2>
+                  <button
+                    onClick={() => setTab("ledger")}
+                    className="text-xs text-zinc-600 dark:text-zinc-300 hover:underline"
+                  >
+                    View full ledger →
+                  </button>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead className="border-b border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400 font-mono">
+                      <tr>
+                        <th className="px-5 py-2.5 font-normal">ID</th>
+                        <th className="px-5 py-2.5 font-normal">TYPE</th>
+                        <th className="px-5 py-2.5 font-normal">REFERENCE</th>
+                        <th className="px-5 py-2.5 font-normal text-right">AMOUNT</th>
+                        <th className="px-5 py-2.5 font-normal text-right">SPLIT (OP / YLD / TAX)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+                      {data.ledger.slice(0, 6).map((entry) => (
+                        <tr key={entry.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-900/40">
+                          <td className="px-5 py-3 font-mono text-zinc-500">#{entry.id}</td>
+                          <td className="px-5 py-3">
+                            <span
+                              className={`inline-flex px-2 py-0.5 rounded font-mono text-[11px] ${
+                                entry.kind === 0
+                                  ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300"
+                                  : "bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300"
+                              }`}
+                            >
+                              {entry.kind === 0
+                                ? `IN · CID ${entry.customer_id}`
+                                : entry.kind === 1
+                                ? "AGENT SPEND"
+                                : "SWEEP"}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3 font-mono text-zinc-700 dark:text-zinc-300">
+                            {entry.reference}
+                          </td>
+                          <td className="px-5 py-3 font-mono tabular-nums text-right font-medium">
+                            {entry.kind === 0 ? "+" : "-"}
+                            {fmtXlm(entry.amount_xlm)} XLM
+                          </td>
+                          <td className="px-5 py-3 font-mono tabular-nums text-right text-zinc-500">
+                            {fmtXlm(entry.operating_delta_xlm)} / {fmtXlm(entry.yield_delta_xlm)} /{" "}
+                            {fmtXlm(entry.tax_delta_xlm)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: RECEIVE & x402 BILLING */}
+          {tab === "receive" && data && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {/* Left: Live x402 Payment Runner */}
+                <div className="lg:col-span-7 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-6 space-y-5">
+                  <div>
+                    <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      LIVE HTTP 402 PAYMENT FLOW · STELLAR TESTNET
+                    </div>
+                    <h2 className="mt-1 text-base font-semibold">
+                      Execute Real x402 Payment &amp; Auto-Split
+                    </h2>
+                    <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                      Calls <code className="font-mono">/api/x402/inference</code> (returns HTTP 402
+                      Payment Required), settles real Testnet XLM via Soroban{" "}
+                      <code className="font-mono">receive_payment()</code>, and unlocks the API
+                      response while splitting funds into your 3 jars.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[11px] font-mono uppercase text-zinc-500 mb-1.5">
+                        Customer / Endpoint Muxed ID
+                      </label>
+                      <select
+                        value={payCustomerId}
+                        onChange={(e) => setPayCustomerId(Number(e.target.value))}
+                        className="w-full px-3 py-2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-transparent text-xs font-mono"
+                      >
+                        {data.customers.map((c) => (
+                          <option
+                            key={c.customer_id}
+                            value={c.customer_id}
+                            className="bg-white dark:bg-zinc-900"
+                          >
+                            #{c.customer_id} — {c.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-mono uppercase text-zinc-500 mb-1.5">
+                        Payment Amount (Testnet XLM)
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        value={payAmount}
+                        onChange={(e) => setPayAmount(e.target.value)}
+                        className="w-full px-3 py-2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-transparent text-xs font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={handleRunX402Payment}
+                    disabled={busyAction !== null}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md text-xs font-medium bg-[#111113] text-white dark:bg-[#F4F4F5] dark:text-[#0A0A0B] hover:opacity-90 disabled:opacity-50"
+                  >
+                    <Terminal className="w-3.5 h-3.5" />
+                    {busyAction === "x402"
+                      ? "Settling on Stellar Testnet (~5s)…"
+                      : `Run Live x402 Payment (${payAmount} XLM)`}
+                  </button>
+
+                  {x402Trace && (
+                    <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-[#FAFAF9] dark:bg-[#0A0A0B] p-4 space-y-3 text-[11px] font-mono">
+                      <div className="flex items-center justify-between">
+                        <span className="text-zinc-500">1. HTTP 402 CHALLENGE</span>
+                        <span className="text-amber-700 dark:text-amber-400">402 PAYMENT REQUIRED</span>
+                      </div>
+                      {x402Trace.settlement && (
+                        <div className="flex items-center justify-between border-t border-zinc-200 dark:border-zinc-800 pt-2">
+                          <span className="text-zinc-500">2. STELLAR SETTLEMENT</span>
+                          <a
+                            href={x402Trace.settlement.explorerUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 underline"
+                          >
+                            {x402Trace.settlement.hash.slice(0, 12)}…
+                            <ArrowUpRight className="w-3 h-3" />
+                          </a>
+                        </div>
+                      )}
+                      {Boolean(x402Trace.unlocked) && (
+                        <div className="border-t border-zinc-200 dark:border-zinc-800 pt-2 space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span className="text-zinc-500">3. UNLOCKED RESPONSE</span>
+                            <span className="text-emerald-700 dark:text-emerald-400">200 OK</span>
+                          </div>
+                          <p className="text-zinc-700 dark:text-zinc-300 font-sans text-xs leading-relaxed">
+                            {
+                              (
+                                x402Trace.unlocked as {
+                                  output?: { summary?: string };
+                                }
+                              )?.output?.summary
+                            }
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Right: Register New Customer Muxed Address */}
+                <form
+                  onSubmit={handleRegisterCustomer}
+                  className="lg:col-span-5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-6 space-y-4"
+                >
+                  <div>
+                    <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      PROTOCOL 30 MUXED ADDRESSING
+                    </div>
+                    <h2 className="mt-1 text-base font-semibold">
+                      Create Customer Deposit Address
+                    </h2>
+                    <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                      Register a new customer ID on-chain to issue a unique Stellar muxed address
+                      backed by one Soroban contract.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase text-zinc-500 mb-1">
+                      Muxed Customer ID (u64)
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      value={newCustomerId}
+                      onChange={(e) => setNewCustomerId(e.target.value)}
+                      className="w-full px-3 py-2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-transparent text-xs font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase text-zinc-500 mb-1">
+                      Customer / Endpoint Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Voice Agent API or Retainer #09"
+                      value={newCustomerLabel}
+                      onChange={(e) => setNewCustomerLabel(e.target.value)}
+                      className="w-full px-3 py-2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-transparent text-xs"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={busyAction !== null}
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-md text-xs font-medium border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-900 disabled:opacity-50"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    {busyAction === "customer"
+                      ? "Registering on Stellar Testnet…"
+                      : "Register Muxed Customer On-Chain"}
+                  </button>
+                </form>
+              </div>
+
+              {/* Registered Muxed Customer Accounts Table */}
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800">
+                  <h2 className="text-xs font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    Active Muxed Customer Deposit Addresses ({data.customers.length})
+                  </h2>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead className="border-b border-zinc-200 dark:border-zinc-800 text-zinc-500 font-mono">
+                      <tr>
+                        <th className="px-5 py-2.5 font-normal">CID</th>
+                        <th className="px-5 py-2.5 font-normal">LABEL</th>
+                        <th className="px-5 py-2.5 font-normal">MUXED DEPOSIT ADDRESS (M…)</th>
+                        <th className="px-5 py-2.5 font-normal text-right">PAYMENTS</th>
+                        <th className="px-5 py-2.5 font-normal text-right">TOTAL SETTLED</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+                      {data.customers.map((c) => (
+                        <tr key={c.customer_id}>
+                          <td className="px-5 py-3 font-mono text-zinc-500">#{c.customer_id}</td>
+                          <td className="px-5 py-3 font-medium">{c.label}</td>
+                          <td className="px-5 py-3 font-mono text-zinc-600 dark:text-zinc-300">
+                            <button
+                              onClick={() => copyToClipboard(c.muxed_address)}
+                              className="inline-flex items-center gap-1.5 hover:text-zinc-950 dark:hover:text-white"
+                            >
+                              {c.muxed_address.slice(0, 10)}…{c.muxed_address.slice(-8)}
+                              {copiedText === c.muxed_address ? (
+                                <Check className="w-3 h-3 text-emerald-600" />
+                              ) : (
+                                <Copy className="w-3 h-3 opacity-60" />
+                              )}
+                            </button>
+                          </td>
+                          <td className="px-5 py-3 font-mono tabular-nums text-right">
+                            {c.payment_count}
+                          </td>
+                          <td className="px-5 py-3 font-mono tabular-nums text-right font-medium">
+                            {fmtXlm(c.total_paid_xlm)} XLM
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: AGENT CONTROLS (RAMP AGENTS CORE) */}
+          {tab === "agent" && data && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Left: Spending Policy Editor */}
+              <form
+                onSubmit={handleUpdatePolicy}
+                className="lg:col-span-5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-6 space-y-5"
+              >
+                <div>
+                  <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    SOROBAN SPENDING POLICY
+                  </div>
+                  <h2 className="mt-1 text-base font-semibold">AI Agent Spending Guardrails</h2>
+                  <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                    Enforced directly inside the Soroban smart contract — even a compromised agent
+                    key cannot exceed these caps.
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-lg bg-[#FAFAF9] dark:bg-[#18181B] border border-zinc-200/70 dark:border-zinc-800 space-y-2 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-zinc-500">Agent Wallet</span>
+                    <span className="font-mono">{shortAddr(data.state.agent_policy.agent)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-zinc-500">Allowlisted x402 Vendor</span>
+                    <span className="font-mono">{shortAddr(data.addresses.vendor)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-zinc-500">Spent Today</span>
+                    <span className="font-mono tabular-nums font-medium">
+                      {fmtXlm(data.state.agent_policy.spent_today_xlm)} /{" "}
+                      {fmtXlm(data.state.agent_policy.daily_limit_xlm)} XLM
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase text-zinc-500 mb-1">
+                      Per-Tx Cap (XLM)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={perTxCap}
+                      onChange={(e) => setPerTxCap(e.target.value)}
+                      className="w-full px-3 py-2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-transparent text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-mono uppercase text-zinc-500 mb-1">
+                      24h Daily Cap (XLM)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={dailyCap}
+                      onChange={(e) => setDailyCap(e.target.value)}
+                      className="w-full px-3 py-2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-transparent text-xs font-mono"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={busyAction !== null}
+                  className="w-full px-4 py-2 rounded-md text-xs font-medium bg-[#111113] text-white dark:bg-[#F4F4F5] dark:text-[#0A0A0B] hover:opacity-90 disabled:opacity-50"
+                >
+                  {busyAction === "policy"
+                    ? "Updating Policy On-Chain…"
+                    : "Update Spending Limits On-Chain"}
+                </button>
+              </form>
+
+              {/* Right: Live Guardrail Verification Console */}
+              <div className="lg:col-span-7 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-6 space-y-5">
+                <div>
+                  <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    LIVE TESTNET VERIFICATION
+                  </div>
+                  <h2 className="mt-1 text-base font-semibold">
+                    Test Autonomous Agent Payments vs. On-Chain Blocks
+                  </h2>
+                  <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                    Every button submits a real signed transaction from the AI agent key to Stellar
+                    Testnet.
+                  </p>
+                </div>
+
+                <div className="space-y-3">
+                  {/* Scenario 1: Valid Spend */}
+                  <div className="p-4 rounded-lg border border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-semibold">
+                        1. Valid x402 Vendor Payment (Within Limits)
+                      </div>
+                      <div className="text-xs text-zinc-500 mt-0.5">
+                        Agent pays allowlisted vendor out of Operating Cash jar.
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min="1"
+                        value={customAgentAmount}
+                        onChange={(e) => setCustomAgentAmount(e.target.value)}
+                        className="w-16 px-2 py-1.5 rounded border border-zinc-200 dark:border-zinc-700 bg-transparent text-xs font-mono text-right"
+                      />
+                      <button
+                        onClick={() => handleAgentSpend("valid", Number(customAgentAmount))}
+                        disabled={busyAction !== null}
+                        className="px-3.5 py-1.5 rounded-md text-xs font-medium bg-emerald-700 text-white hover:bg-emerald-800 disabled:opacity-50"
+                      >
+                        {busyAction === "agent-valid" ? "Settling…" : "Execute Spend"}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Scenario 2: Over-Limit Attempt */}
+                  <div className="p-4 rounded-lg border border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-semibold">
+                        2. Rogue Over-Limit Spend ({Number(perTxCap) + 45} XLM)
+                      </div>
+                      <div className="text-xs text-zinc-500 mt-0.5">
+                        Exceeds per-tx cap — Soroban rejects with{" "}
+                        <code className="font-mono">PerTxLimitExceeded (#8)</code>.
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => handleAgentSpend("over_limit", Number(perTxCap) + 45)}
+                      disabled={busyAction !== null}
+                      className="px-3.5 py-1.5 rounded-md text-xs font-medium border border-red-300 dark:border-red-900 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-50"
+                    >
+                      {busyAction === "agent-over_limit" ? "Testing…" : "Simulate Over-Limit"}
+                    </button>
+                  </div>
+
+                  {/* Scenario 3: Unapproved Payee */}
+                  <div className="p-4 rounded-lg border border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-semibold">
+                        3. Prompt-Injection to Unknown Wallet (5 XLM)
+                      </div>
+                      <div className="text-xs text-zinc-500 mt-0.5">
+                        Payee not on allowlist — Soroban rejects with{" "}
+                        <code className="font-mono">PayeeNotAllowed (#7)</code>.
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => handleAgentSpend("unapproved_payee", 5)}
+                      disabled={busyAction !== null}
+                      className="px-3.5 py-1.5 rounded-md text-xs font-medium border border-red-300 dark:border-red-900 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-50"
+                    >
+                      {busyAction === "agent-unapproved_payee" ? "Testing…" : "Simulate Unknown Payee"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: AUDIT LEDGER / EXPLORER */}
+          {tab === "ledger" && data && (
+            <div className="space-y-6">
+              {/* Session Verified Proof Log */}
+              {proofs.length > 0 && (
+                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] overflow-hidden">
+                  <div className="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800">
+                    <h2 className="text-xs font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      Live Session Verification Log (Settled &amp; Blocked Attempts)
+                    </h2>
+                  </div>
+                  <div className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+                    {proofs.map((p) => (
+                      <div
+                        key={p.id}
+                        className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className={`font-mono text-[10px] px-1.5 py-0.5 rounded ${
+                              p.status === "SETTLED"
+                                ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300"
+                                : "bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300"
+                            }`}
+                          >
+                            {p.status}
+                          </span>
+                          <span className="font-medium">{p.title}</span>
+                          <span className="text-zinc-500 hidden sm:inline">{p.detail}</span>
+                        </div>
+                        <div className="flex items-center gap-3 font-mono text-[11px] text-zinc-500">
+                          {p.explorerUrl && (
+                            <a
+                              href={p.explorerUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-zinc-800 dark:text-zinc-200 underline"
+                            >
+                              {p.hash?.slice(0, 8)}…
+                              <ArrowUpRight className="w-3 h-3" />
+                            </a>
+                          )}
+                          <span>{p.timestamp}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Full On-Chain Contract Ledger */}
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-xs font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      On-Chain Soroban Ledger ({filteredLedger.length})
+                    </h2>
+                    <a
+                      href={data.contract_explorer_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-mono text-zinc-600 dark:text-zinc-300 underline"
+                    >
+                      Stellar Expert
+                      <ArrowUpRight className="w-3 h-3" />
+                    </a>
+                  </div>
+                  <div className="inline-flex rounded-md border border-zinc-200 dark:border-zinc-800 p-0.5 text-[11px]">
+                    {(["all", "deposits", "agent"] as const).map((f) => (
+                      <button
+                        key={f}
+                        onClick={() => setLedgerFilter(f)}
+                        className={`px-2.5 py-1 rounded capitalize ${
+                          ledgerFilter === f
+                            ? "bg-[#111113] text-white dark:bg-[#F4F4F5] dark:text-[#0A0A0B]"
+                            : "text-zinc-500"
+                        }`}
+                      >
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead className="border-b border-zinc-200 dark:border-zinc-800 text-zinc-500 font-mono">
+                      <tr>
+                        <th className="px-5 py-2.5 font-normal">ID</th>
+                        <th className="px-5 py-2.5 font-normal">TYPE</th>
+                        <th className="px-5 py-2.5 font-normal">ACTOR</th>
+                        <th className="px-5 py-2.5 font-normal">REFERENCE</th>
+                        <th className="px-5 py-2.5 font-normal text-right">AMOUNT</th>
+                        <th className="px-5 py-2.5 font-normal text-right">OP / YIELD / TAX</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+                      {filteredLedger.map((entry) => (
+                        <tr key={entry.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-900/40">
+                          <td className="px-5 py-3 font-mono text-zinc-500">#{entry.id}</td>
+                          <td className="px-5 py-3 font-mono text-[11px]">
+                            {entry.kind === 0
+                              ? `x402 IN · #${entry.customer_id}`
+                              : entry.kind === 1
+                              ? "AGENT SPEND"
+                              : "JAR SWEEP"}
+                          </td>
+                          <td className="px-5 py-3 font-mono text-zinc-500">
+                            {shortAddr(entry.actor)}
+                          </td>
+                          <td className="px-5 py-3 font-mono">{entry.reference}</td>
+                          <td className="px-5 py-3 font-mono tabular-nums text-right font-medium">
+                            {entry.kind === 0 ? "+" : "-"}
+                            {fmtXlm(entry.amount_xlm)} XLM
+                          </td>
+                          <td className="px-5 py-3 font-mono tabular-nums text-right text-zinc-500">
+                            {fmtXlm(entry.operating_delta_xlm)} / {fmtXlm(entry.yield_delta_xlm)} /{" "}
+                            {fmtXlm(entry.tax_delta_xlm)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
