@@ -8,7 +8,6 @@
 [![Stellar Protocol 30](https://img.shields.io/badge/Stellar-Protocol%2030%20(Bell)-FDDA24?style=for-the-badge&logo=stellar&logoColor=0F0F0F)](https://stellar.expert/explorer/testnet/contract/CCYLKXZTIISWNRBT4YQMHBD7XRPC4MSID5VPX2RNUNZACQFNFV3QJCS6)
 [![Soroban Rust](https://img.shields.io/badge/Soroban-Rust%20Smart%20Contract-18181B?style=for-the-badge&logo=rust&logoColor=white)](./contracts/orbitflow_treasury/src/lib.rs)
 [![x402 v2](https://img.shields.io/badge/Payments-Stellar%20x402%20v2-059669?style=for-the-badge)](./web/src/app/api/x402/inference/route.ts)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](./LICENSE)
 
 [**Launch Live App**](https://orbitflow-taupe.vercel.app) · [**Inspect Contract on Stellar Expert**](https://stellar.expert/explorer/testnet/contract/CCYLKXZTIISWNRBT4YQMHBD7XRPC4MSID5VPX2RNUNZACQFNFV3QJCS6) · [**Stellar Lab**](https://lab.stellar.org/r/testnet/contract/CCYLKXZTIISWNRBT4YQMHBD7XRPC4MSID5VPX2RNUNZACQFNFV3QJCS6) · [**Quick Start**](#-how-to-run-locally-1-command)
 
@@ -181,11 +180,10 @@ web/src/app/api/treasury/       # 6 Soroban RPC treasury management API routes
 web/src/app/api/x402/           # HTTP 402 challenge, RPC verifier, wallet XDR prepare & submit
 web/src/components/             # Stellar Warm Beige UI, Dashboard, Wallet modal & How It Works
 AGENTS.md                       # Machine-verifiable setup & curl test commands for judges
-LICENSE                         # MIT License
 ```
 
 ---
 
 <div align="center">
-  <sub>© 2026 OrbitFlow · Open-source under the <a href="./LICENSE">MIT License</a> · Built on Stellar Protocol 30</sub>
+  <sub>© 2026 OrbitFlow · Built on Stellar Protocol 30</sub>
 </div>
