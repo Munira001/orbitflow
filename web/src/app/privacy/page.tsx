@@ -39,7 +39,7 @@ export default function PrivacyPage() {
             sell user data or run third-party advertising trackers.
           </p>
           <p className="text-xs font-mono text-zinc-500 pt-2">
-            © 2026 OrbitFlow · MIT License
+            © 2026 OrbitFlow
           </p>
         </div>
       </div>

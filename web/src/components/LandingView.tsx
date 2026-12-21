@@ -733,7 +733,7 @@ export function LandingView({
               className="w-4 h-4 text-[#0F0F0F] dark:text-[#FDDA24]"
               wordmarkClass="text-[14px] font-semibold tracking-tight text-[#18181B] dark:text-white"
             />
-            <span>· © 2026 OrbitFlow · MIT License</span>
+            <span>· © 2026 OrbitFlow</span>
           </div>
           <div className="flex flex-wrap items-center gap-5 font-mono text-[11px]">
             <a
