@@ -85,7 +85,7 @@ function shortAddr(addr: string) {
   return `${addr.slice(0, 4)}…${addr.slice(-4)}`;
 }
 
-let kitReady = false;
+let kitNetwork: "testnet" | "public" | null = null;
 
 export async function signWalletTransaction(
   xdr: string,
@@ -99,12 +99,13 @@ export async function signWalletTransaction(
       import("@creit.tech/stellar-wallets-kit/types"),
     ]);
 
-  if (!kitReady) {
+  const target = networkPassphrase === Networks.PUBLIC ? "public" : "testnet";
+  if (kitNetwork !== target) {
     StellarWalletsKit.init({
       modules: defaultModules(),
-      network: Networks.TESTNET,
+      network: target === "public" ? Networks.PUBLIC : Networks.TESTNET,
     });
-    kitReady = true;
+    kitNetwork = target;
   }
 
   const res = await StellarWalletsKit.signTransaction(xdr, {
@@ -121,12 +122,13 @@ export function WalletConnectButton({
   variant = "emerald",
 }: WalletConnectButtonProps) {
   const [open, setOpen] = useState(false);
+  const [network, setNetwork] = useState<"testnet" | "public">("testnet");
   const [wallets, setWallets] = useState<WalletEntry[]>(FALLBACK_WALLETS);
   const [connectingId, setConnectingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  async function initKit() {
+  async function initKit(target: "testnet" | "public" = network) {
     const [{ StellarWalletsKit }, { defaultModules }, { Networks }] =
       await Promise.all([
         import("@creit.tech/stellar-wallets-kit/sdk"),
@@ -134,12 +136,12 @@ export function WalletConnectButton({
         import("@creit.tech/stellar-wallets-kit/types"),
       ]);
 
-    if (!kitReady) {
+    if (kitNetwork !== target) {
       StellarWalletsKit.init({
         modules: defaultModules(),
-        network: Networks.TESTNET,
+        network: target === "public" ? Networks.PUBLIC : Networks.TESTNET,
       });
-      kitReady = true;
+      kitNetwork = target;
     }
     return StellarWalletsKit;
   }
@@ -147,7 +149,7 @@ export function WalletConnectButton({
   useEffect(() => {
     if (!open || connectedAddress) return;
     let active = true;
-    initKit()
+    initKit(network)
       .then((kit) => kit.refreshSupportedWallets())
       .then((supported) => {
         if (!active || !Array.isArray(supported) || supported.length === 0) return;
@@ -170,7 +172,7 @@ export function WalletConnectButton({
     return () => {
       active = false;
     };
-  }, [open, connectedAddress]);
+  }, [open, connectedAddress, network]);
 
   async function handleSelectWallet(wallet: WalletEntry) {
     setError(null);
@@ -183,7 +185,7 @@ export function WalletConnectButton({
     }
     setConnectingId(wallet.id);
     try {
-      const kit = await initKit();
+      const kit = await initKit(network);
       kit.setWallet(wallet.id);
       const { address } = await kit.getAddress();
       if (address) {
@@ -260,17 +262,45 @@ export function WalletConnectButton({
                     Connect Stellar Wallet
                   </div>
                   <div className="text-[11px] font-mono text-zinc-400">
-                    Powered by Stellar Wallets Kit · Testnet
+                    Powered by Stellar Wallets Kit
                   </div>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-[#18181B] dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                {!connectedAddress && (
+                  <div className="inline-flex items-center rounded-lg bg-[#F6F5F0] dark:bg-zinc-900 border border-[#E5E0D5] dark:border-zinc-800 p-0.5 text-[10px] font-mono">
+                    <button
+                      type="button"
+                      onClick={() => setNetwork("public")}
+                      className={`px-2 py-0.5 rounded-md transition ${
+                        network === "public"
+                          ? "bg-[#0F0F0F] text-white dark:bg-[#FDDA24] dark:text-[#0F0F0F] font-semibold"
+                          : "text-zinc-500 hover:text-[#18181B] dark:hover:text-zinc-200"
+                      }`}
+                    >
+                      Mainnet
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNetwork("testnet")}
+                      className={`px-2 py-0.5 rounded-md transition ${
+                        network === "testnet"
+                          ? "bg-[#0F0F0F] text-white dark:bg-[#FDDA24] dark:text-[#0F0F0F] font-semibold"
+                          : "text-zinc-500 hover:text-[#18181B] dark:hover:text-zinc-200"
+                      }`}
+                    >
+                      Testnet
+                    </button>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="p-1.5 rounded-lg text-zinc-400 hover:text-[#18181B] dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             {connectedAddress ? (
