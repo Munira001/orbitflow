@@ -25,6 +25,7 @@ interface WalletEntry {
   name: string;
   type: string;
   url: string;
+  icon?: string;
   isAvailable: boolean;
 }
 
@@ -128,6 +129,7 @@ export function WalletConnectButton({
           name: w.name,
           type: w.isAvailable ? "Ready to connect" : "Install wallet",
           url: w.url || "https://stellar.org/wallets",
+          icon: w.icon,
           isAvailable: Boolean(w.isAvailable),
         }));
         setWallets(mapped);
@@ -282,11 +284,24 @@ export function WalletConnectButton({
                       onClick={() => handleSelectWallet(w)}
                       className="flex-1 flex items-center justify-between text-left gap-3 pr-2"
                     >
-                      <div>
-                        <div className="text-[13px] font-semibold text-[#18181B] dark:text-white">
-                          {connectingId === w.id ? `Connecting ${w.name}…` : w.name}
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 flex items-center justify-center shrink-0 overflow-hidden p-1.5">
+                          {w.icon ? (
+                            <img
+                              src={w.icon}
+                              alt={w.name}
+                              className="w-full h-full object-contain"
+                            />
+                          ) : (
+                            <Wallet className="w-4 h-4 text-zinc-500" />
+                          )}
                         </div>
-                        <div className="text-[11px] text-zinc-500">{w.type}</div>
+                        <div>
+                          <div className="text-[13px] font-semibold text-[#18181B] dark:text-white">
+                            {connectingId === w.id ? `Connecting ${w.name}…` : w.name}
+                          </div>
+                          <div className="text-[11px] text-zinc-500">{w.type}</div>
+                        </div>
                       </div>
                       <span
                         className={`font-mono text-[10px] px-2 py-0.5 rounded-full ${
