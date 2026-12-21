@@ -441,15 +441,15 @@ export function OrbitFlowApp() {
     : 0;
 
   return (
-    <div className="min-h-screen flex bg-white dark:bg-[#09090B] text-[#18181B] dark:text-[#F4F4F5]">
+    <div className="min-h-screen flex bg-[#F6F5F0] dark:bg-[#0D0D0D] text-[#0F0F0F] dark:text-[#F6F5F0]">
       {/* Slim Monochrome Left Sidebar — Midday 20% touch */}
-      <aside className="w-60 shrink-0 hidden md:flex flex-col border-r border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#111113]">
-        <div className="h-16 px-5 flex items-center justify-between border-b border-zinc-200/80 dark:border-zinc-800/80">
+      <aside className="w-60 shrink-0 hidden md:flex flex-col border-r border-[#E5E0D5] dark:border-zinc-800/80 bg-white dark:bg-[#141414]">
+        <div className="h-16 px-5 flex items-center justify-between border-b border-[#E5E0D5] dark:border-zinc-800/80">
           <button
             onClick={() => setView("landing")}
-            className="flex items-center gap-2 text-left text-[#111111] dark:text-white"
+            className="flex items-center gap-2 text-left text-[#0F0F0F] dark:text-white"
           >
-            <OrbitFlowLogo className="w-4 h-4 text-[#047857] dark:text-emerald-400" wordmarkClass="text-[15px] font-semibold tracking-tight" />
+            <OrbitFlowLogo className="w-4 h-4 text-[#0F0F0F] dark:text-[#FDDA24]" wordmarkClass="text-[15px] font-semibold tracking-tight" />
           </button>
           <span className="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400">
             <SorobanLogo className="w-3 h-3" />
@@ -466,7 +466,7 @@ export function OrbitFlowApp() {
                 onClick={() => setTab(item.id)}
                 className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-medium transition-colors ${
                   active
-                    ? "bg-emerald-50 dark:bg-emerald-950/50 text-[#047857] dark:text-emerald-300"
+                    ? "bg-[#F6F5F0] dark:bg-zinc-900 text-[#0F0F0F] dark:text-[#FDDA24] font-semibold"
                     : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-100"
                 }`}
               >

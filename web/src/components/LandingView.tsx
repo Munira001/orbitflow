@@ -104,16 +104,16 @@ export function LandingView({
   const currentEvent = LIVE_EVENTS[eventIdx];
 
   return (
-    <div className="min-h-screen bg-[#FFFFFF] dark:bg-[#09090B] text-[#18181B] dark:text-[#F4F4F5] transition-colors overflow-x-hidden">
+    <div className="min-h-screen bg-[#F6F5F0] dark:bg-[#0D0D0D] text-[#0F0F0F] dark:text-[#F6F5F0] transition-colors overflow-x-hidden">
       {/* Floating Centered Pill Header */}
       <div className="sticky top-0 z-30 pt-4 px-4">
-        <header className="max-w-[820px] mx-auto px-3.5 h-13 py-2 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white/90 dark:bg-[#111114]/90 backdrop-blur-md shadow-[0_8px_30px_-12px_rgba(24,24,27,0.1)] flex items-center justify-between gap-3">
+        <header className="max-w-[820px] mx-auto px-3.5 h-13 py-2 rounded-2xl border border-[#E5E0D5] dark:border-zinc-800 bg-white/90 dark:bg-[#141414]/90 backdrop-blur-md shadow-[0_8px_30px_-12px_rgba(15,15,15,0.08)] flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-            className="pl-1.5 text-[#18181B] dark:text-white"
+            className="pl-1.5 text-[#0F0F0F] dark:text-white"
           >
-            <OrbitFlowLogo className="w-4 h-4 text-[#047857] dark:text-emerald-400" />
+            <OrbitFlowLogo className="w-4 h-4 text-[#0F0F0F] dark:text-[#FDDA24]" />
           </button>
 
           <nav className="hidden md:flex items-center gap-1.5 text-[13px] text-zinc-600 dark:text-zinc-400">
@@ -153,40 +153,44 @@ export function LandingView({
         </header>
       </div>
 
-      {/* HERO — Smooth Sweeping Forest Emerald Ribbon Background + Asymmetric Split Hero with Floating Live Vault/x402 Card */}
-      <section className="relative overflow-hidden border-b border-zinc-200/75 dark:border-zinc-800/80">
-        {/* Original Sweeping Forest Emerald & Sage Ribbon SVG (gliding organically behind hero) */}
-        <motion.svg
+      {/* HERO — Stellar Warm Beige + Floating Concentric Orbital Rings & Drifting Nodes */}
+      <section className="relative overflow-hidden border-b border-[#E5E0D5] dark:border-zinc-800/80">
+        {/* Original Floating Stellar Orbital Rings & Drifting Gold/Sand Nodes (Zero Ribbon) */}
+        <div
           aria-hidden="true"
-          viewBox="0 0 1440 620"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          animate={{ y: [0, -10, 0] }}
-          transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
-          className="pointer-events-none absolute inset-x-0 top-0 w-full h-[620px] object-cover select-none opacity-90 dark:opacity-35"
-          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-0 overflow-hidden select-none"
         >
-          <defs>
-            <linearGradient id="orbitRibbonA" x1="0" y1="0" x2="1440" y2="520" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#A7F3D0" stopOpacity="0.18" />
-              <stop offset="45%" stopColor="#059669" stopOpacity="0.32" />
-              <stop offset="100%" stopColor="#047857" stopOpacity="0.12" />
-            </linearGradient>
-            <linearGradient id="orbitRibbonB" x1="0" y1="420" x2="1440" y2="120" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#D1FAE5" stopOpacity="0.22" />
-              <stop offset="55%" stopColor="#10B981" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="#065F46" stopOpacity="0.08" />
-            </linearGradient>
-          </defs>
-          <path
-            d="M-80 260 C 260 120, 480 420, 860 360 C 1140 315, 1300 220, 1520 260 L 1520 330 C 1280 290, 1120 385, 840 430 C 460 490, 240 190, -80 330 Z"
-            fill="url(#orbitRibbonA)"
+          {/* Large Slow-Drifting Outer Orbit Ring */}
+          <motion.div
+            animate={{ rotate: 360 }}
+            transition={{ duration: 90, repeat: Infinity, ease: "linear" }}
+            className="absolute -right-44 -top-44 w-[680px] h-[680px] rounded-full border border-[#DFD8C8] dark:border-zinc-800/70"
+          >
+            <div className="absolute top-20 left-16 w-3.5 h-3.5 rounded-full bg-[#FDDA24] shadow-[0_0_24px_4px_rgba(253,218,36,0.55)]" />
+            <div className="absolute bottom-28 right-12 w-2.5 h-2.5 rounded-full bg-[#0F0F0F]/70 dark:bg-white/60" />
+          </motion.div>
+
+          {/* Medium Counter-Rotating Orbit Ring */}
+          <motion.div
+            animate={{ rotate: -360 }}
+            transition={{ duration: 64, repeat: Infinity, ease: "linear" }}
+            className="absolute -right-20 -top-20 w-[480px] h-[480px] rounded-full border border-dashed border-[#D8D0BE] dark:border-zinc-800/60"
+          >
+            <div className="absolute bottom-14 left-12 w-3 h-3 rounded-full bg-[#0F0F0F] dark:bg-[#FDDA24]" />
+          </motion.div>
+
+          {/* Soft Warm Sand & Stellar Gold Floating Depth Orbs */}
+          <motion.div
+            animate={{ y: [0, -18, 0], x: [0, 10, 0] }}
+            transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute left-[-90px] bottom-[-90px] w-[360px] h-[360px] rounded-full bg-[#EAE3D2]/80 dark:bg-[#FDDA24]/5 blur-3xl"
           />
-          <path
-            d="M-60 410 C 310 510, 620 210, 980 260 C 1210 292, 1340 350, 1500 310 L 1500 350 C 1330 390, 1190 330, 960 298 C 610 250, 300 550, -60 450 Z"
-            fill="url(#orbitRibbonB)"
+          <motion.div
+            animate={{ y: [0, 14, 0], x: [0, -10, 0] }}
+            transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute right-[18%] top-[12%] w-[260px] h-[260px] rounded-full bg-[#FDDA24]/18 dark:bg-[#FDDA24]/8 blur-3xl"
           />
-        </motion.svg>
+        </div>
 
         <div className="relative max-w-[1160px] mx-auto px-6 pt-16 pb-24 grid lg:grid-cols-12 gap-12 items-center">
           {/* Left Column — Editorial Headline, Actions & Original Logo Dock */}
@@ -223,7 +227,7 @@ export function LandingView({
               <button
                 type="button"
                 onClick={() => onEnterDashboard("overview")}
-                className="inline-flex items-center gap-2.5 px-6 py-3 rounded-full bg-[#047857] hover:bg-[#065F46] text-white text-[14px] font-medium shadow-[0_12px_28px_-8px_rgba(4,120,87,0.5)] transition active:scale-[0.98]"
+                className="inline-flex items-center gap-2.5 px-6 py-3 rounded-full bg-[#0F0F0F] hover:bg-[#262626] dark:bg-[#FDDA24] dark:hover:bg-[#f2cc12] text-white dark:text-[#0F0F0F] text-[14px] font-medium shadow-[0_12px_28px_-8px_rgba(15,15,15,0.35)] transition active:scale-[0.98]"
               >
                 <ArrowRight className="w-4 h-4" />
                 Open Treasury
@@ -288,7 +292,7 @@ export function LandingView({
                 </strong>{" "}
                 on Stellar Testnet
               </span>
-              <span className="font-mono text-[11px] text-[#047857] dark:text-emerald-400">
+              <span className="font-mono text-[11px] text-[#0F0F0F] dark:text-[#FDDA24]">
                 {contractShort}
               </span>
             </div>
@@ -328,7 +332,7 @@ export function LandingView({
                       onClick={() => onSelectPreset("Agency")}
                       className={`px-2.5 py-1 rounded-md font-medium transition ${
                         selectedPreset === "Agency"
-                          ? "bg-[#047857] text-white"
+                          ? "bg-[#FDDA24] text-[#0F0F0F]"
                           : "text-zinc-400 hover:text-white"
                       }`}
                     >
@@ -339,7 +343,7 @@ export function LandingView({
                       onClick={() => onSelectPreset("AiApp")}
                       className={`px-2.5 py-1 rounded-md font-medium transition ${
                         selectedPreset === "AiApp"
-                          ? "bg-[#047857] text-white"
+                          ? "bg-[#FDDA24] text-[#0F0F0F]"
                           : "text-zinc-400 hover:text-white"
                       }`}
                     >
@@ -359,7 +363,7 @@ export function LandingView({
                     <motion.div
                       layout
                       style={{ width: `${splitYield}%` }}
-                      className="bg-emerald-500"
+                      className="bg-[#FDDA24]"
                     />
                     <motion.div
                       layout
@@ -375,7 +379,7 @@ export function LandingView({
                       </div>
                     </div>
                     <div>
-                      <span className="text-emerald-400">Yield ({splitYield}%)</span>
+                      <span className="text-[#FDDA24]">Yield ({splitYield}%)</span>
                       <div className="text-white font-medium">
                         {yieldBal.toFixed(1)} XLM
                       </div>
@@ -397,7 +401,7 @@ export function LandingView({
                   <div className="text-amber-300/90">
                     ← 402 Payment Required · 25 XLM · stellar:testnet
                   </div>
-                  <div className="text-emerald-400">
+                  <div className="text-[#FDDA24]">
                     → PAYMENT-SIGNATURE · Soroban RPC verified ✓
                   </div>
                   <div className="text-zinc-400">
@@ -421,7 +425,7 @@ export function LandingView({
             >
               <span
                 className={`w-2 h-2 rounded-full ${
-                  currentEvent.blocked ? "bg-rose-500" : "bg-[#047857]"
+                  currentEvent.blocked ? "bg-rose-500" : "bg-[#FDDA24]"
                 }`}
               />
               <AnimatePresence mode="wait">
@@ -468,7 +472,7 @@ export function LandingView({
               </div>
               <div className="mt-2 flex items-center">
                 <div className="w-10 h-px bg-zinc-300 dark:bg-zinc-700" />
-                <div className="w-2 h-2 rounded-full border border-[#047857] bg-white dark:bg-[#09090B]" />
+                <div className="w-2 h-2 rounded-full border border-[#0F0F0F] dark:border-[#FDDA24] bg-[#F6F5F0] dark:bg-[#0D0D0D]" />
               </div>
             </div>
 
@@ -484,7 +488,7 @@ export function LandingView({
               </div>
               <div className="mt-2 flex items-center">
                 <div className="w-10 h-px bg-zinc-300 dark:bg-zinc-700" />
-                <div className="w-2 h-2 rounded-full border border-[#047857] bg-white dark:bg-[#09090B]" />
+                <div className="w-2 h-2 rounded-full border border-[#0F0F0F] dark:border-[#FDDA24] bg-[#F6F5F0] dark:bg-[#0D0D0D]" />
               </div>
             </div>
           </div>
@@ -525,26 +529,26 @@ export function LandingView({
                   whileInView={{ width: `${budgetPct}%` }}
                   viewport={{ once: true }}
                   transition={{ duration: 0.9, ease: "easeOut" }}
-                  className="h-full rounded-full bg-[#047857] dark:bg-emerald-400"
+                  className="h-full rounded-full bg-[#0F0F0F] dark:bg-[#FDDA24]"
                 />
               </div>
             </div>
 
             <div className="mt-5 space-y-2.5 text-[13px] text-zinc-700 dark:text-zinc-300">
               <div className="flex items-center gap-2.5">
-                <span className="w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-[#047857] dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <span className="w-4 h-4 rounded-full bg-[#F6F5F0] dark:bg-zinc-800 text-[#0F0F0F] dark:text-[#FDDA24] flex items-center justify-center shrink-0">
                   <Check className="w-2.5 h-2.5" />
                 </span>
                 <span>Allowlisted vendors enforced on-chain</span>
               </div>
               <div className="flex items-center gap-2.5">
-                <span className="w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-[#047857] dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <span className="w-4 h-4 rounded-full bg-[#F6F5F0] dark:bg-zinc-800 text-[#0F0F0F] dark:text-[#FDDA24] flex items-center justify-center shrink-0">
                   <Check className="w-2.5 h-2.5" />
                 </span>
                 <span>Blocked above {perTxLimit.toFixed(0)} XLM per tx</span>
               </div>
               <div className="flex items-center gap-2.5">
-                <span className="w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-[#047857] dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <span className="w-4 h-4 rounded-full bg-[#F6F5F0] dark:bg-zinc-800 text-[#0F0F0F] dark:text-[#FDDA24] flex items-center justify-center shrink-0">
                   <Check className="w-2.5 h-2.5" />
                 </span>
                 <span>1-click Emergency Vault Freeze</span>
@@ -556,7 +560,7 @@ export function LandingView({
                 <Landmark className="w-4 h-4" />
                 3-Jar Auto-Split
               </span>
-              <span className="font-mono text-[#047857] dark:text-emerald-400">
+              <span className="font-mono text-[#0F0F0F] dark:text-[#FDDA24]">
                 {splitOp} / {splitYield} / {splitTax}%
               </span>
             </div>
@@ -565,7 +569,7 @@ export function LandingView({
           <div className="hidden lg:flex flex-col justify-between h-[340px] pl-6 text-left">
             <div className="flex items-start gap-4">
               <div className="mt-2 flex items-center">
-                <div className="w-2 h-2 rounded-full border border-[#047857] bg-white dark:bg-[#09090B]" />
+                <div className="w-2 h-2 rounded-full border border-[#0F0F0F] dark:border-[#FDDA24] bg-[#F6F5F0] dark:bg-[#0D0D0D]" />
                 <div className="w-10 h-px bg-zinc-300 dark:bg-zinc-700" />
               </div>
               <div className="max-w-[230px]">
@@ -581,7 +585,7 @@ export function LandingView({
 
             <div className="flex items-start gap-4">
               <div className="mt-2 flex items-center">
-                <div className="w-2 h-2 rounded-full border border-[#047857] bg-white dark:bg-[#09090B]" />
+                <div className="w-2 h-2 rounded-full border border-[#0F0F0F] dark:border-[#FDDA24] bg-[#F6F5F0] dark:bg-[#0D0D0D]" />
                 <div className="w-10 h-px bg-zinc-300 dark:bg-zinc-700" />
               </div>
               <div className="max-w-[230px]">
@@ -641,7 +645,7 @@ export function LandingView({
               }}
               className="absolute bottom-2 left-[12%] sm:left-[18%] w-20 h-20 rounded-full bg-white dark:bg-[#17171A] border border-zinc-200 dark:border-zinc-800 shadow-[0_18px_36px_-14px_rgba(24,24,27,0.14)] flex items-center justify-center"
             >
-              <div className="w-10 h-10 rounded-full bg-[#047857] text-white flex items-center justify-center font-mono text-[10px] font-bold">
+              <div className="w-10 h-10 rounded-full bg-[#0F0F0F] dark:bg-[#FDDA24] text-[#FDDA24] dark:text-[#0F0F0F] flex items-center justify-center font-mono text-[10px] font-bold">
                 P30
               </div>
             </motion.div>
@@ -654,7 +658,7 @@ export function LandingView({
                 ease: "easeInOut",
                 delay: 0.3,
               }}
-              className="absolute bottom-0 right-[12%] sm:right-[16%] w-20 h-20 rounded-full bg-white dark:bg-[#17171A] border border-zinc-200 dark:border-zinc-800 shadow-[0_20px_40px_-14px_rgba(24,24,27,0.14)] flex items-center justify-center text-[#047857] dark:text-emerald-400"
+              className="absolute bottom-0 right-[12%] sm:right-[16%] w-20 h-20 rounded-full bg-white dark:bg-[#17171A] border border-[#E5E0D5] dark:border-zinc-800 shadow-[0_20px_40px_-14px_rgba(24,24,27,0.14)] flex items-center justify-center text-[#0F0F0F] dark:text-[#FDDA24]"
             >
               <SorobanLogo className="w-8 h-8" />
             </motion.div>
@@ -662,14 +666,14 @@ export function LandingView({
             <motion.div
               animate={{ y: [0, -6, 0], rotate: [1.5, 0.4, 1.5] }}
               transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
-              className="relative z-10 w-60 h-36 rounded-2xl bg-[#18181B] text-white border border-zinc-700/80 shadow-[0_28px_60px_-16px_rgba(24,24,27,0.35)] p-5 flex flex-col justify-between"
+              className="relative z-10 w-60 h-36 rounded-2xl bg-[#0F0F0F] text-white border border-zinc-800 shadow-[0_28px_60px_-16px_rgba(15,15,15,0.35)] p-5 flex flex-col justify-between"
             >
               <div className="flex items-center justify-between">
                 <OrbitFlowLogo
-                  className="w-3.5 h-3.5 text-emerald-400"
+                  className="w-3.5 h-3.5 text-[#FDDA24]"
                   wordmarkClass="text-[13px] font-semibold tracking-tight text-white"
                 />
-                <StellarLogo className="w-4 h-4 text-zinc-400" />
+                <StellarLogo className="w-4 h-4 text-[#FDDA24]" />
               </div>
               <div className="flex items-end justify-between font-mono">
                 <div>
@@ -680,7 +684,7 @@ export function LandingView({
                     {totalBalance.toFixed(2)} XLM
                   </div>
                 </div>
-                <span className="text-[12px] text-emerald-400">
+                <span className="text-[12px] text-[#FDDA24]">
                   •••• {data?.contract_id ? data.contract_id.slice(-4) : "JCS6"}
                 </span>
               </div>
@@ -711,7 +715,7 @@ export function LandingView({
               <button
                 type="button"
                 onClick={() => onEnterDashboard("ledger")}
-                className="inline-flex items-center gap-2 text-[14px] font-medium text-[#047857] dark:text-emerald-400 hover:opacity-70 transition"
+                className="inline-flex items-center gap-2 text-[14px] font-medium text-[#0F0F0F] dark:text-[#FDDA24] hover:opacity-70 transition"
               >
                 View Audit Ledger
                 <ArrowRight className="w-4 h-4" />
@@ -726,7 +730,7 @@ export function LandingView({
         <div className="max-w-[1140px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
           <div className="flex items-center gap-2">
             <OrbitFlowLogo
-              className="w-4 h-4 text-[#047857] dark:text-emerald-400"
+              className="w-4 h-4 text-[#0F0F0F] dark:text-[#FDDA24]"
               wordmarkClass="text-[14px] font-semibold tracking-tight text-[#18181B] dark:text-white"
             />
             <span>· Stellar Soroban Protocol 30</span>
@@ -739,7 +743,7 @@ export function LandingView({
               }
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 hover:text-[#047857] dark:hover:text-emerald-400"
+              className="inline-flex items-center gap-1 hover:text-[#0F0F0F] dark:hover:text-[#FDDA24]"
             >
               Contract {contractShort}
               <ExternalLink className="w-3 h-3" />

@@ -175,8 +175,8 @@ export function WalletConnectButton({
 
   const styleClass =
     variant === "emerald"
-      ? "bg-[#047857] hover:bg-[#065F46] text-white border border-[#047857] shadow-xs"
-      : "bg-white dark:bg-[#141416] text-[#18181B] dark:text-zinc-100 border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900";
+      ? "bg-[#0F0F0F] hover:bg-[#262626] dark:bg-[#FDDA24] dark:hover:bg-[#f2cc12] text-white dark:text-[#0F0F0F] border border-[#0F0F0F] dark:border-[#FDDA24] shadow-xs"
+      : "bg-white dark:bg-[#141416] text-[#0F0F0F] dark:text-zinc-100 border border-[#E5E0D5] dark:border-zinc-800 hover:bg-[#F6F5F0] dark:hover:bg-zinc-900";
 
   return (
     <>
@@ -215,7 +215,7 @@ export function WalletConnectButton({
           <div className="relative z-10 w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111114] shadow-[0_32px_70px_-20px_rgba(0,0,0,0.35)] overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-100 dark:border-zinc-800">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-900/60 flex items-center justify-center text-[#047857] dark:text-emerald-400">
+                <div className="w-8 h-8 rounded-lg bg-[#F6F5F0] dark:bg-zinc-900 border border-[#E5E0D5] dark:border-zinc-800 flex items-center justify-center text-[#0F0F0F] dark:text-[#FDDA24]">
                   <StellarLogo className="w-4 h-4" />
                 </div>
                 <div>
