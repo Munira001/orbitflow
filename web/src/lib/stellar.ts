@@ -61,12 +61,19 @@ export function explorerContractUrl(id: string = CONTRACT_ID): string {
 
 /**
  * Verifies a transaction hash directly against Stellar Testnet Soroban RPC.
- * Returns { verified: true, ledger } only when the tx succeeded on-chain.
+ * Checks BOTH on-chain SUCCESS status AND that the transaction invoked our
+ * OrbitFlow Soroban treasury contract (`receive_payment`), preventing arbitrary
+ * unrelated Testnet tx hashes from unlocking x402 endpoints.
  */
-export async function verifyTestnetTransaction(txHash: string): Promise<{
+export async function verifyTestnetTransaction(
+  txHash: string,
+  expectedContractId: string = CONTRACT_ID
+): Promise<{
   verified: boolean;
   status: string;
   ledger?: number;
+  contractMatched?: boolean;
+  method?: string;
 }> {
   if (!/^[0-9a-fA-F]{64}$/.test(txHash.trim())) {
     return { verified: false, status: "INVALID_HASH_FORMAT" };
@@ -74,14 +81,57 @@ export async function verifyTestnetTransaction(txHash: string): Promise<{
   try {
     const server = new rpc.Server(STELLAR_RPC_URL);
     const tx = await server.getTransaction(txHash.trim());
-    if (tx.status === rpc.Api.GetTransactionStatus.SUCCESS) {
+    if (tx.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
+      return { verified: false, status: tx.status };
+    }
+
+    let contractMatched = false;
+    let invokedMethod: string | undefined;
+
+    try {
+      const env = tx.envelopeXdr;
+      const ops =
+        env.switch().name === "envelopeTypeTx"
+          ? env.v1().tx().operations()
+          : env.switch().name === "envelopeTypeTxFeeBump"
+          ? env.feeBump().tx().innerTx().v1().tx().operations()
+          : [];
+
+      for (const op of ops) {
+        if (op.body().switch().name === "invokeHostFunction") {
+          const fn = op.body().invokeHostFunctionOp().hostFunction();
+          if (fn.switch().name === "hostFunctionTypeInvokeContract") {
+            const args = fn.invokeContract();
+            const addr = Address.fromScAddress(args.contractAddress()).toString();
+            const fnName = args.functionName().toString();
+            if (addr === expectedContractId) {
+              contractMatched = true;
+              invokedMethod = fnName;
+              break;
+            }
+          }
+        }
+      }
+    } catch {
+      contractMatched = false;
+    }
+
+    if (!contractMatched) {
       return {
-        verified: true,
-        status: "SUCCESS",
+        verified: false,
+        status: "CONTRACT_MISMATCH",
         ledger: tx.ledger,
+        contractMatched: false,
       };
     }
-    return { verified: false, status: tx.status };
+
+    return {
+      verified: true,
+      status: "SUCCESS",
+      ledger: tx.ledger,
+      contractMatched: true,
+      method: invokedMethod,
+    };
   } catch {
     return { verified: false, status: "RPC_ERROR" };
   }
