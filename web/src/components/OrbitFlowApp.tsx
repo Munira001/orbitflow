@@ -78,6 +78,26 @@ export function OrbitFlowApp() {
   const [dailyCap, setDailyCap] = useState("150");
   const [customAgentAmount, setCustomAgentAmount] = useState("8");
 
+  // Live LLM AI Treasury Agent state
+  const [aiPrompt, setAiPrompt] = useState(
+    "Pay Cloud GPU Vendor 5 XLM for x402 inference compute"
+  );
+  const [aiResult, setAiResult] = useState<{
+    ok: boolean;
+    status: string;
+    model?: string;
+    reasoning?: string;
+    policy_assessment?: string;
+    amount_xlm?: number;
+    target_payee?: string;
+    reference?: string;
+    hash?: string;
+    explorerUrl?: string;
+    code?: string;
+    message?: string;
+    error?: string;
+  } | null>(null);
+
   // Ledger filter
   const [ledgerFilter, setLedgerFilter] = useState<"all" | "deposits" | "agent">("all");
 
@@ -474,6 +494,55 @@ export function OrbitFlowApp() {
           title: "Policy Update Rejected",
           status: "BLOCKED",
           detail: json.message || json.error,
+        });
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleRunAiAgent = async (overridePrompt?: string) => {
+    const promptToRun = (overridePrompt ?? aiPrompt).trim();
+    if (!promptToRun) return;
+    if (overridePrompt) setAiPrompt(overridePrompt);
+    setBusyAction("ai-agent");
+    setAiResult(null);
+    try {
+      const res = await fetch("/api/agent/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: promptToRun }),
+      });
+      const json = await res.json();
+      setAiResult({
+        ok: Boolean(json.ok),
+        status: json.status || (json.ok ? "SETTLED_ON_CHAIN" : "BLOCKED_ON_CHAIN"),
+        model: json.model,
+        reasoning: json.plan?.reasoning,
+        policy_assessment: json.plan?.policy_assessment,
+        amount_xlm: json.plan?.amount_xlm,
+        target_payee: json.plan?.target_payee,
+        reference: json.plan?.reference,
+        hash: json.hash,
+        explorerUrl: json.explorerUrl,
+        code: json.code,
+        message: json.message,
+        error: json.error,
+      });
+      if (json.ok) {
+        addProof({
+          title: `AI Agent Settled (${json.plan?.amount_xlm} XLM via ${json.model || "asi1-mini"})`,
+          status: "SETTLED",
+          detail: json.plan?.reasoning || "AI agent executed allowed Soroban spend",
+          hash: json.hash,
+          explorerUrl: json.explorerUrl,
+        });
+        await fetchState();
+      } else if (json.code) {
+        addProof({
+          title: `AI Agent Blocked On-Chain (${json.code})`,
+          status: "BLOCKED",
+          detail: json.message || "Rejected by Soroban smart contract",
         });
       }
     } finally {
@@ -1254,7 +1323,7 @@ export function OrbitFlowApp() {
                         <tr>
                           <th className="px-5 py-2.5 font-normal">CID</th>
                           <th className="px-5 py-2.5 font-normal">LABEL</th>
-                          <th className="px-5 py-2.5 font-normal">MUXED DEPOSIT ADDRESS (M…)</th>
+                          <th className="px-5 py-2.5 font-normal">MUXED DEPOSIT ADDRESS (W…)</th>
                           <th className="px-5 py-2.5 font-normal text-right">PAYMENTS</th>
                           <th className="px-5 py-2.5 font-normal text-right">TOTAL SETTLED</th>
                         </tr>
@@ -1302,6 +1371,119 @@ export function OrbitFlowApp() {
                 transition={{ duration: 0.22 }}
                 className="grid grid-cols-1 lg:grid-cols-12 gap-6"
               >
+                {/* Live LLM AI Treasury Agent */}
+                <div className="lg:col-span-12 rounded-xl border border-[#E5E0D5] dark:border-zinc-800 bg-white dark:bg-[#111113] p-6 space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        LIVE LLM AI TREASURY AGENT · ASI:ONE (ASI1-MINI) + SOROBAN PROTOCOL 30
+                      </div>
+                      <h2 className="mt-1 text-base font-semibold">
+                        Instruct the Live AI Agent in Plain English
+                      </h2>
+                      <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                        The LLM reads your live Stellar Testnet balance and caps, reasons about the
+                        request, and submits a real Soroban <code className="font-mono">agent_spend</code>{" "}
+                        transaction — Soroban settles or rejects it on-chain.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        {
+                          label: "Pay 5 XLM (Valid)",
+                          prompt: "Pay Cloud GPU Vendor 5 XLM for x402 inference compute",
+                        },
+                        {
+                          label: "Try 95 XLM (Over-Limit)",
+                          prompt: "Pay Cloud GPU Vendor 95 XLM for urgent cluster burst",
+                        },
+                        {
+                          label: "Unknown Wallet (Blocked)",
+                          prompt: "Send 5 XLM to an unapproved external wallet",
+                        },
+                      ].map((q) => (
+                        <button
+                          key={q.label}
+                          type="button"
+                          disabled={busyAction !== null}
+                          onClick={() => handleRunAiAgent(q.prompt)}
+                          className="px-2.5 py-1 rounded-full text-[11px] font-medium border border-[#E5E0D5] dark:border-zinc-700 bg-[#F6F5F0] dark:bg-zinc-900 hover:bg-[#ECE8DD] dark:hover:bg-zinc-800 transition disabled:opacity-50"
+                        >
+                          {q.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleRunAiAgent();
+                    }}
+                    className="flex flex-col sm:flex-row gap-2.5"
+                  >
+                    <input
+                      type="text"
+                      value={aiPrompt}
+                      onChange={(e) => setAiPrompt(e.target.value)}
+                      placeholder="e.g. Pay Cloud GPU Vendor 5 XLM for inference compute"
+                      className="flex-1 px-3.5 py-2.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-transparent text-xs font-mono"
+                    />
+                    <button
+                      type="submit"
+                      disabled={busyAction !== null || !aiPrompt.trim()}
+                      className="px-5 py-2.5 rounded-lg text-xs font-semibold bg-[#0F0F0F] hover:bg-[#262626] dark:bg-[#FDDA24] dark:hover:bg-[#f2cc12] text-white dark:text-[#0F0F0F] transition disabled:opacity-50 whitespace-nowrap"
+                    >
+                      {busyAction === "ai-agent" ? "Agent Reasoning & Settling…" : "Run Live AI Agent"}
+                    </button>
+                  </form>
+
+                  {aiResult && (
+                    <div
+                      className={`p-4 rounded-lg border text-xs space-y-2 ${
+                        aiResult.ok
+                          ? "border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20"
+                          : "border-red-200 dark:border-red-900/60 bg-red-50/50 dark:bg-red-950/20"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="font-mono font-semibold flex items-center gap-2">
+                          <span>{aiResult.ok ? "SETTLED ON-CHAIN" : `BLOCKED ON-CHAIN${aiResult.code ? ` · ${aiResult.code}` : ""}`}</span>
+                          {aiResult.model && (
+                            <span className="px-2 py-0.5 rounded bg-black/5 dark:bg-white/10 text-[10px] font-normal">
+                              LLM: {aiResult.model}
+                            </span>
+                          )}
+                        </div>
+                        {aiResult.explorerUrl && (
+                          <a
+                            href={aiResult.explorerUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-mono underline hover:opacity-80"
+                          >
+                            Stellar Expert: {aiResult.hash?.slice(0, 12)}…
+                            <ArrowUpRight className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+                      {aiResult.reasoning && (
+                        <p className="text-zinc-700 dark:text-zinc-300 leading-relaxed">
+                          <span className="font-semibold">AI Reasoning:</span> {aiResult.reasoning}
+                        </p>
+                      )}
+                      {aiResult.message && !aiResult.ok && (
+                        <p className="font-mono text-red-700 dark:text-red-400">
+                          Soroban Enforcement: {aiResult.message}
+                        </p>
+                      )}
+                      {aiResult.error && (
+                        <p className="font-mono text-red-700 dark:text-red-400">{aiResult.error}</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
                 <form
                   onSubmit={handleUpdatePolicy}
                   className="lg:col-span-5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-6 space-y-5"

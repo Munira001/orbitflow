@@ -258,6 +258,7 @@ export function LandingView({
                 {[
                   { name: "Stellar", src: "/logos/stellar.svg", invertDark: false },
                   { name: "x402", src: "/logos/x402.png", invertDark: true },
+                  { name: "Devin", src: "/logos/devin.svg", invertDark: false },
                   { name: "Claude", src: "/logos/claude.svg", invertDark: false },
                   { name: "Cursor", src: "/logos/cursor.svg", invertDark: true },
                   { name: "Gemini", src: "/logos/googlegemini.svg", invertDark: false },
