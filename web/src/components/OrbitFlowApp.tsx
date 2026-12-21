@@ -79,6 +79,8 @@ export function OrbitFlowApp() {
   const [customAgentAmount, setCustomAgentAmount] = useState("8");
 
   // Live LLM AI Treasury Agent state
+  const [aiProvider, setAiProvider] = useState<"asi1" | "claude" | "openai" | "deepseek">("asi1");
+  const [aiSessionKey, setAiSessionKey] = useState("");
   const [aiPrompt, setAiPrompt] = useState(
     "Pay Cloud GPU Vendor 5 XLM for x402 inference compute"
   );
@@ -511,7 +513,13 @@ export function OrbitFlowApp() {
       const res = await fetch("/api/agent/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: promptToRun }),
+        body: JSON.stringify({
+          prompt: promptToRun,
+          provider: aiProvider,
+          ...(aiProvider !== "asi1" && aiSessionKey.trim()
+            ? { apiKey: aiSessionKey.trim() }
+            : {}),
+        }),
       });
       const json = await res.json();
       setAiResult({
@@ -1376,15 +1384,16 @@ export function OrbitFlowApp() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                        LIVE LLM AI TREASURY AGENT · ASI:ONE (ASI1-MINI) + SOROBAN PROTOCOL 30
+                        LIVE LLM AI TREASURY AGENT · MULTI-PROVIDER + SOROBAN PROTOCOL 30
                       </div>
                       <h2 className="mt-1 text-base font-semibold">
-                        Instruct the Live AI Agent in Plain English
+                        Choose Your AI Agent &amp; Instruct It in Plain English
                       </h2>
                       <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                        The LLM reads your live Stellar Testnet balance and caps, reasons about the
-                        request, and submits a real Soroban <code className="font-mono">agent_spend</code>{" "}
-                        transaction — Soroban settles or rejects it on-chain.
+                        Use built-in <strong>ASI:One</strong> (zero setup) or connect{" "}
+                        <strong>Claude</strong>, <strong>OpenAI</strong>, or <strong>DeepSeek</strong>{" "}
+                        with your own session key. The selected LLM reads live Stellar Testnet state
+                        and executes a real Soroban <code className="font-mono">agent_spend</code>.
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
@@ -1413,6 +1422,38 @@ export function OrbitFlowApp() {
                         </button>
                       ))}
                     </div>
+                  </div>
+
+                  {/* Provider Selector + Optional Session Key */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {[
+                      { id: "asi1" as const, label: "ASI:One (Built-in)" },
+                      { id: "claude" as const, label: "Claude" },
+                      { id: "openai" as const, label: "OpenAI" },
+                      { id: "deepseek" as const, label: "DeepSeek" },
+                    ].map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setAiProvider(p.id)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
+                          aiProvider === p.id
+                            ? "bg-[#0F0F0F] text-white border-[#0F0F0F] dark:bg-[#FDDA24] dark:text-[#0F0F0F] dark:border-[#FDDA24]"
+                            : "bg-[#F6F5F0] dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-[#E5E0D5] dark:border-zinc-700 hover:bg-[#ECE8DD] dark:hover:bg-zinc-800"
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                    {aiProvider !== "asi1" && (
+                      <input
+                        type="password"
+                        value={aiSessionKey}
+                        onChange={(e) => setAiSessionKey(e.target.value)}
+                        placeholder={`Paste ${aiProvider.toUpperCase()} API key (session only, never stored)`}
+                        className="flex-1 min-w-[240px] px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-transparent text-xs font-mono"
+                      />
+                    )}
                   </div>
 
                   <form

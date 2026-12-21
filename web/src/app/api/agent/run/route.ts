@@ -11,6 +11,8 @@ import {
 
 export const dynamic = "force-dynamic";
 
+type ProviderId = "asi1" | "openai" | "claude" | "deepseek";
+
 interface AgentPlan {
   amount_xlm: number;
   target_payee: "vendor" | "rogue";
@@ -38,10 +40,98 @@ function extractJsonObject(raw: string): Record<string, unknown> | null {
   }
 }
 
+async function callProviderLLM(
+  provider: ProviderId,
+  apiKey: string,
+  systemPrompt: string,
+  userPrompt: string
+): Promise<{ content: string; model: string }> {
+  if (provider === "claude") {
+    const model = "claude-3-5-sonnet-latest";
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 260,
+        temperature: 0.1,
+        system: systemPrompt,
+        messages: [{ role: "user", content: userPrompt }],
+      }),
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Claude API error (${res.status}): ${errText.slice(0, 180)}`);
+    }
+    const json = (await res.json()) as {
+      model?: string;
+      content?: Array<{ type?: string; text?: string }>;
+    };
+    const text = json.content?.find((b) => b.type === "text")?.text || "";
+    return { content: text, model: json.model || model };
+  }
+
+  const endpoint =
+    provider === "openai"
+      ? "https://api.openai.com/v1/chat/completions"
+      : provider === "deepseek"
+      ? "https://api.deepseek.com/chat/completions"
+      : "https://api.asi1.ai/v1/chat/completions";
+
+  const model =
+    provider === "openai"
+      ? "gpt-4o-mini"
+      : provider === "deepseek"
+      ? "deepseek-chat"
+      : "asi1-mini";
+
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      temperature: 0.1,
+      max_tokens: 260,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`${provider.toUpperCase()} API error (${res.status}): ${errText.slice(0, 180)}`);
+  }
+
+  const json = (await res.json()) as {
+    model?: string;
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  return {
+    content: json.choices?.[0]?.message?.content || "",
+    model: json.model || model,
+  };
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json();
     const prompt = String(body.prompt || "").trim();
+    const rawProvider = String(body.provider || "asi1").toLowerCase();
+    const provider: ProviderId =
+      rawProvider === "openai" || rawProvider === "claude" || rawProvider === "deepseek"
+        ? rawProvider
+        : "asi1";
+    const userApiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+
     if (!prompt) {
       return NextResponse.json(
         { ok: false, error: "Please enter an instruction for the AI Treasury Agent." },
@@ -49,11 +139,21 @@ export async function POST(req: Request) {
       );
     }
 
-    const apiKey = process.env.ASI_ONE_API_KEY || process.env.ASI_ONE_API_KEY_NEW;
+    const apiKey =
+      provider === "asi1"
+        ? userApiKey || process.env.ASI_ONE_API_KEY || process.env.ASI_ONE_API_KEY_NEW || ""
+        : userApiKey;
+
     if (!apiKey) {
       return NextResponse.json(
-        { ok: false, error: "ASI_ONE_API_KEY is not configured on the server." },
-        { status: 500 }
+        {
+          ok: false,
+          error:
+            provider === "asi1"
+              ? "ASI_ONE_API_KEY is not configured on the server."
+              : `Enter your ${provider.toUpperCase()} session API key to run with ${provider.toUpperCase()} (used only for this request, never stored).`,
+        },
+        { status: 400 }
       );
     }
 
@@ -66,7 +166,7 @@ export async function POST(req: Request) {
     const spentTodayXlm = stroopsToXlm(String(policy.spent_today));
     const frozen = Boolean(state.frozen);
 
-    // 2. Ask live LLM (ASI:One asi1-mini) to reason against live Soroban state
+    // 2. Ask selected LLM provider to reason against live Soroban state
     const systemPrompt = `You are OrbitFlow's autonomous AI Treasury Agent running on Stellar Testnet (Soroban Protocol 30).
 Live on-chain treasury state:
 - Operating Cash balance: ${operatingXlm.toFixed(2)} XLM
@@ -87,37 +187,17 @@ Parse the user's natural-language payment request and respond ONLY with a valid 
 }
 Always set "execute_on_chain": true when the user asks to pay or test a spend so the Soroban smart contract enforces the rule live on Stellar Testnet. Choose "rogue" if the user mentions an unapproved, unknown, rogue, or external wallet; otherwise choose "vendor".`;
 
-    const llmRes = await fetch("https://api.asi1.ai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: "asi1-mini",
-        temperature: 0.1,
-        max_tokens: 260,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: prompt },
-        ],
-      }),
-    });
-
-    if (!llmRes.ok) {
-      const errText = await llmRes.text();
+    let llmOut: { content: string; model: string };
+    try {
+      llmOut = await callProviderLLM(provider, apiKey, systemPrompt, prompt);
+    } catch (llmErr) {
       return NextResponse.json(
-        { ok: false, error: `LLM API error (${llmRes.status}): ${errText.slice(0, 180)}` },
+        { ok: false, error: llmErr instanceof Error ? llmErr.message : String(llmErr) },
         { status: 502 }
       );
     }
 
-    const llmJson = (await llmRes.json()) as {
-      model?: string;
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const rawContent = llmJson.choices?.[0]?.message?.content || "";
-    const parsedJson = extractJsonObject(rawContent);
+    const parsedJson = extractJsonObject(llmOut.content);
 
     const amountMatch = prompt.match(/(\d+(?:\.\d+)?)/);
     const fallbackAmount = amountMatch ? Number(amountMatch[1]) : 5;
@@ -162,7 +242,8 @@ Always set "execute_on_chain": true when the user asks to pay or test a spend so
       return NextResponse.json({
         ok: true,
         status: "SETTLED_ON_CHAIN",
-        model: llmJson.model || "asi1-mini",
+        provider,
+        model: llmOut.model,
         prompt,
         plan,
         payee: payeeAddress,
@@ -176,7 +257,8 @@ Always set "execute_on_chain": true when the user asks to pay or test a spend so
         {
           ok: false,
           status: "BLOCKED_ON_CHAIN",
-          model: llmJson.model || "asi1-mini",
+          provider,
+          model: llmOut.model,
           prompt,
           plan,
           payee: payeeAddress,
