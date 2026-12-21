@@ -89,9 +89,84 @@ export default function DocsPage() {
               <strong>On-Chain AI Agent Guardrails:</strong> Per-transaction
               caps, daily limits, payee allowlists, and an emergency{" "}
               <code className="font-mono">set_frozen</code> kill switch enforced
-              by Soroban.
+              by Soroban. Also includes a live multi-provider AI Treasury Agent (
+              <strong>ASI:One</strong> built-in + BYOK <strong>Claude</strong>,{" "}
+              <strong>OpenAI</strong>, and <strong>DeepSeek</strong>).
             </li>
           </ul>
+        </section>
+
+        <section className="space-y-4 rounded-2xl border border-[#E5E0D5] dark:border-zinc-800 bg-white dark:bg-[#141414] p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">
+              Mainnet USDC Path &amp; Product Roadmap
+            </h2>
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-[#FDDA24]/25 text-[#0F0F0F] dark:text-[#FDDA24]">
+              Token-Agnostic SAC Ready
+            </span>
+          </div>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            The live hackathon deployment runs on{" "}
+            <strong>Stellar Testnet</strong> using native Testnet XLM so judges
+            and users can fund wallets in seconds via Friendbot. Because{" "}
+            <code className="font-mono">orbitflow_treasury</code> uses
+            Stellar&apos;s standard SAC <code className="font-mono">token::Client</code>,
+            deploying to <strong>Stellar Mainnet</strong> with native Circle{" "}
+            <strong>USDC</strong> requires zero contract rewrite:
+          </p>
+          <pre className="font-mono text-xs p-3.5 rounded-lg bg-[#F6F5F0] dark:bg-zinc-900 overflow-x-auto">
+{`npm run deploy:mainnet   # Builds WASM & deploys to Mainnet with Circle USDC SAC`}
+          </pre>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-xs">
+            <div className="p-3.5 rounded-xl bg-[#F6F5F0] dark:bg-zinc-900 space-y-1">
+              <div className="font-mono uppercase text-[10px] text-zinc-500">
+                Phase 1 · Live Today (Testnet)
+              </div>
+              <div className="font-semibold">
+                Protocol 30 W… Deposits, 3-Jar Splits, x402 &amp; AI Agent
+              </div>
+              <p className="text-zinc-600 dark:text-zinc-400">
+                Deployed Soroban contract, wallet-signed x402 v2, and live
+                multi-provider AI agent guardrails.
+              </p>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#F6F5F0] dark:bg-zinc-900 space-y-1">
+              <div className="font-mono uppercase text-[10px] text-zinc-500">
+                Phase 2 · Mainnet Launch
+              </div>
+              <div className="font-semibold">
+                Security Audit + Native USDC / PYUSD / EURC
+              </div>
+              <p className="text-zinc-600 dark:text-zinc-400">
+                Third-party Soroban audit, multisig admin, and Mainnet
+                stablecoin deployment via <code className="font-mono">scripts/deploy-mainnet.sh</code>.
+              </p>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#F6F5F0] dark:bg-zinc-900 space-y-1">
+              <div className="font-mono uppercase text-[10px] text-zinc-500">
+                Phase 3 · Agent Economy
+              </div>
+              <div className="font-semibold">
+                OpenZeppelin x402 Facilitator &amp; x402-MCP
+              </div>
+              <p className="text-zinc-600 dark:text-zinc-400">
+                Gasless fee-sponsored x402 relay and native MCP tool bindings
+                for autonomous enterprise agents.
+              </p>
+            </div>
+            <div className="p-3.5 rounded-xl bg-[#F6F5F0] dark:bg-zinc-900 space-y-1">
+              <div className="font-mono uppercase text-[10px] text-zinc-500">
+                Phase 4 · Autonomous Yield
+              </div>
+              <div className="font-semibold">
+                Automated Blend v2.1 &amp; DeFindex Sweeps
+              </div>
+              <p className="text-zinc-600 dark:text-zinc-400">
+                Opt-in automated yield sweeping from the segregated Yield
+                Reserve jar into audited Stellar lending vaults.
+              </p>
+            </div>
+          </div>
         </section>
       </div>
     </main>

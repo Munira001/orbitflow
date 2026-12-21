@@ -8,6 +8,7 @@
     "dev": "npm --prefix web run dev",
     "build": "npm --prefix web run build",
     "start": "npm --prefix web run start",
-    "test:contract": "cargo test -p orbitflow_treasury"
+    "test:contract": "cargo test -p orbitflow_treasury",
+    "deploy:mainnet": "bash scripts/deploy-mainnet.sh"
   }
 }
