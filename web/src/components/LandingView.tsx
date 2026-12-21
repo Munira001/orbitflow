@@ -297,7 +297,7 @@ export function LandingView({
                 <strong className="font-medium text-[#18181B] dark:text-zinc-200">
                   XLM
                 </strong>{" "}
-                on Stellar Testnet
+                on Stellar
               </span>
               <span className="font-mono text-[11px] text-[#0F0F0F] dark:text-[#FDDA24]">
                 {contractShort}
@@ -406,7 +406,7 @@ export function LandingView({
                     <span className="text-zinc-500">$</span> GET /api/x402/inference?customer_id=1001
                   </div>
                   <div className="text-amber-300/90">
-                    ← 402 Payment Required · 25 XLM · stellar:testnet
+                    ← 402 Payment Required · 25 XLM · stellar
                   </div>
                   <div className="text-[#FDDA24]">
                     → PAYMENT-SIGNATURE · Soroban RPC verified ✓
@@ -490,7 +490,7 @@ export function LandingView({
                 </div>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-500 dark:text-zinc-400">
                   Official HTTP 402 challenges verified directly on Stellar
-                  Testnet Soroban RPC.
+                  Soroban RPC.
                 </p>
               </div>
               <div className="mt-2 flex items-center">
@@ -601,7 +601,7 @@ export function LandingView({
                 </div>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-500 dark:text-zinc-400">
                   Every deposit, split, and blocked spend links straight to
-                  Stellar Testnet Explorer.
+                  Stellar Explorer.
                 </p>
               </div>
             </div>

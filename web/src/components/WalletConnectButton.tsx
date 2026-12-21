@@ -266,41 +266,13 @@ export function WalletConnectButton({
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                {!connectedAddress && (
-                  <div className="inline-flex items-center rounded-lg bg-[#F6F5F0] dark:bg-zinc-900 border border-[#E5E0D5] dark:border-zinc-800 p-0.5 text-[10px] font-mono">
-                    <button
-                      type="button"
-                      onClick={() => setNetwork("public")}
-                      className={`px-2 py-0.5 rounded-md transition ${
-                        network === "public"
-                          ? "bg-[#0F0F0F] text-white dark:bg-[#FDDA24] dark:text-[#0F0F0F] font-semibold"
-                          : "text-zinc-500 hover:text-[#18181B] dark:hover:text-zinc-200"
-                      }`}
-                    >
-                      Mainnet
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setNetwork("testnet")}
-                      className={`px-2 py-0.5 rounded-md transition ${
-                        network === "testnet"
-                          ? "bg-[#0F0F0F] text-white dark:bg-[#FDDA24] dark:text-[#0F0F0F] font-semibold"
-                          : "text-zinc-500 hover:text-[#18181B] dark:hover:text-zinc-200"
-                      }`}
-                    >
-                      Testnet
-                    </button>
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setOpen(false)}
-                  className="p-1.5 rounded-lg text-zinc-400 hover:text-[#18181B] dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-[#18181B] dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
             {connectedAddress ? (

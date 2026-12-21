@@ -307,9 +307,9 @@ export function OrbitFlowApp() {
       );
       if (res.ok) {
         addProof({
-          title: "Connected Wallet Funded (Testnet)",
+          title: "Connected Wallet Funded",
           status: "SETTLED",
-          detail: `Friendbot sent 10,000 Testnet XLM to ${shortAddr(connectedAddress)}. You can now sign real x402 payments from your wallet.`,
+          detail: `Friendbot sent 10,000 XLM to ${shortAddr(connectedAddress)}. You can now sign real x402 payments from your wallet.`,
         });
       } else {
         const text = await res.text();
@@ -317,7 +317,7 @@ export function OrbitFlowApp() {
           title: "Wallet Already Funded or Friendbot Busy",
           status: "SETTLED",
           detail: /createAccountAlreadyExist/i.test(text)
-            ? `${shortAddr(connectedAddress)} is already funded on Stellar Testnet and ready to sign.`
+            ? `${shortAddr(connectedAddress)} is already funded on Stellar and ready to sign.`
             : "Friendbot returned a non-200 response; if already funded, you can sign immediately.",
         });
       }
@@ -396,7 +396,7 @@ export function OrbitFlowApp() {
       addProof({
         title: `Wallet-Signed x402 Payment Settled (${payAmount} XLM)`,
         status: "SETTLED",
-        detail: `Signed by ${shortAddr(connectedAddress)} · Customer #${payCustomerId} · Auto-split into 3 jars on Stellar Testnet`,
+        detail: `Signed by ${shortAddr(connectedAddress)} · Customer #${payCustomerId} · Auto-split into 3 jars on Stellar`,
         hash: submitJson.hash,
         explorerUrl: submitJson.explorerUrl,
       });
@@ -459,7 +459,7 @@ export function OrbitFlowApp() {
       addProof({
         title: `x402 Payment Settled (${payAmount} XLM)`,
         status: "SETTLED",
-        detail: `Customer #${payCustomerId} · Auto-split into Operating, Yield & Tax jars on Stellar Testnet`,
+        detail: `Customer #${payCustomerId} · Auto-split into Operating, Yield & Tax jars on Stellar`,
         hash: payJson.hash,
         explorerUrl: payJson.explorerUrl,
       });
@@ -678,8 +678,8 @@ export function OrbitFlowApp() {
           </div>
           <div className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 space-y-1">
             <div className="flex items-center justify-between">
-              <span>NETWORK</span>
-              <span className="text-[#0F0F0F] dark:text-[#FDDA24] font-semibold">TESTNET</span>
+              <span>PROTOCOL</span>
+              <span className="text-[#0F0F0F] dark:text-[#FDDA24] font-semibold">STELLAR P30</span>
             </div>
             {data && (
               <a
@@ -1113,7 +1113,7 @@ export function OrbitFlowApp() {
                       <div className="flex items-center gap-2">
                         <X402Logo />
                         <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                          LIVE HTTP 402 PAYMENT FLOW · STELLAR TESTNET
+                          LIVE HTTP 402 PAYMENT FLOW · STELLAR SOROBAN
                         </span>
                       </div>
                       <h2 className="mt-2 text-base font-semibold">
@@ -1121,7 +1121,7 @@ export function OrbitFlowApp() {
                       </h2>
                       <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
                         Calls <code className="font-mono">/api/x402/inference</code> (returns HTTP
-                        402 Payment Required), settles real Testnet XLM via Soroban{" "}
+                        402 Payment Required), settles real XLM via Soroban{" "}
                         <code className="font-mono">receive_payment()</code>, and unlocks the API
                         response while splitting funds into your 3 jars.
                       </p>
@@ -1150,7 +1150,7 @@ export function OrbitFlowApp() {
                       </div>
                       <div>
                         <label className="block text-[11px] font-mono uppercase text-zinc-500 mb-1.5">
-                          Payment Amount (Testnet XLM)
+                          Payment Amount (XLM)
                         </label>
                         <input
                           type="number"
@@ -1183,7 +1183,7 @@ export function OrbitFlowApp() {
                           >
                             {busyAction === "friendbot"
                               ? "Funding via Friendbot…"
-                              : "Fund Wallet (Testnet Friendbot)"}
+                              : "Fund Wallet (Friendbot)"}
                           </button>
                           <button
                             onClick={handleRunX402Payment}
@@ -1202,7 +1202,7 @@ export function OrbitFlowApp() {
                           >
                             <Terminal className="w-3.5 h-3.5" />
                             {busyAction === "x402"
-                              ? "Settling on Stellar Testnet (~5s)…"
+                              ? "Settling on Stellar (~5s)…"
                               : `Run Live x402 Payment (${payAmount} XLM)`}
                           </button>
                           <span className="text-[11px] text-zinc-500">
@@ -1312,7 +1312,7 @@ export function OrbitFlowApp() {
                     >
                       <Plus className="w-3.5 h-3.5" />
                       {busyAction === "customer"
-                        ? "Registering on Stellar Testnet…"
+                        ? "Registering on Stellar…"
                         : "Register Muxed Customer On-Chain"}
                     </button>
                   </form>
@@ -1392,7 +1392,7 @@ export function OrbitFlowApp() {
                       <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
                         Use built-in <strong>ASI:One</strong> (zero setup) or connect{" "}
                         <strong>Claude</strong>, <strong>OpenAI</strong>, or <strong>DeepSeek</strong>{" "}
-                        with your own session key. The selected LLM reads live Stellar Testnet state
+                        with your own session key. The selected LLM reads live Stellar state
                         and executes a real Soroban <code className="font-mono">agent_spend</code>.
                       </p>
                     </div>
@@ -1613,14 +1613,14 @@ export function OrbitFlowApp() {
                 <div className="lg:col-span-7 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] p-6 space-y-5">
                   <div>
                     <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                      LIVE TESTNET VERIFICATION
+                      LIVE ON-CHAIN VERIFICATION
                     </div>
                     <h2 className="mt-1 text-base font-semibold">
                       Test Autonomous Agent Payments vs. On-Chain Blocks
                     </h2>
                     <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
                       Every button submits a real signed transaction from the AI agent key to
-                      Stellar Testnet.
+                      Stellar.
                     </p>
                   </div>
 
