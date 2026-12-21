@@ -263,6 +263,47 @@ export function LandingView({
               Agency Treasury (60 / 25 / 15)
             </button>
           </motion.div>
+
+          {/* Elevated Original Agent & Protocol Logo Dock */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, delay: 0.3 }}
+            className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4"
+          >
+            <div className="flex items-center -space-x-2">
+              {[
+                { name: "Claude", src: "/logos/claude.svg" },
+                { name: "Cursor", src: "/logos/cursor.svg" },
+                { name: "Gemini", src: "/logos/googlegemini.svg" },
+                { name: "Perplexity", src: "/logos/perplexity.svg" },
+                { name: "Stellar", src: "/logos/stellar.svg" },
+                { name: "x402", src: "/logos/x402.png" },
+              ].map((logo, idx) => (
+                <motion.div
+                  key={logo.name}
+                  whileHover={{ y: -5, scale: 1.08, zIndex: 20 }}
+                  transition={{ type: "spring", stiffness: 420, damping: 24 }}
+                  title={logo.name}
+                  style={{ zIndex: 10 - idx }}
+                  className="relative w-11 h-11 rounded-xl bg-white dark:bg-[#171717] border border-neutral-200/90 dark:border-neutral-800 shadow-[0_8px_20px_-6px_rgba(0,0,0,0.14)] flex items-center justify-center p-2 cursor-default"
+                >
+                  <img
+                    src={logo.src}
+                    alt={logo.name}
+                    className={`w-6 h-6 object-contain ${
+                      logo.name === "Cursor" || logo.name === "x402"
+                        ? "dark:invert"
+                        : ""
+                    }`}
+                  />
+                </motion.div>
+              ))}
+            </div>
+            <span className="text-[13px] text-neutral-500 dark:text-neutral-400">
+              Works with the agents &amp; Stellar rails you already run
+            </span>
+          </motion.div>
         </div>
       </section>
 
@@ -801,26 +842,14 @@ export function LandingView({
           </div>
 
           <div className="lg:col-span-7">
-            <div className="grid grid-cols-3 gap-6 max-w-md mx-auto">
+            <div className="grid grid-cols-3 gap-5 max-w-md mx-auto">
               {[
-                { label: "Claude", icon: <ClaudeLogo className="w-8 h-8" /> },
-                { label: "OpenAI", icon: <OpenAILogo className="w-8 h-8" /> },
-                { label: "Stellar", icon: <StellarLogo className="w-8 h-8" /> },
-                {
-                  label: "x402",
-                  icon: (
-                    <img
-                      src="/logos/x402.png"
-                      alt="x402"
-                      className="w-8 h-8 object-contain dark:invert"
-                    />
-                  ),
-                },
-                { label: "Soroban", icon: <SorobanLogo className="w-8 h-8" /> },
-                {
-                  label: "Freighter",
-                  icon: <FreighterLogo className="w-8 h-8" />,
-                },
+                { label: "Claude", src: "/logos/claude.svg", invertDark: false },
+                { label: "Cursor", src: "/logos/cursor.svg", invertDark: true },
+                { label: "Gemini", src: "/logos/googlegemini.svg", invertDark: false },
+                { label: "Perplexity", src: "/logos/perplexity.svg", invertDark: false },
+                { label: "Stellar", src: "/logos/stellar.svg", invertDark: false },
+                { label: "x402", src: "/logos/x402.png", invertDark: true },
               ].map((item, i) => (
                 <motion.div
                   key={item.label}
@@ -828,11 +857,19 @@ export function LandingView({
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ delay: i * 0.06 }}
-                  whileHover={{ y: -4 }}
-                  className="flex flex-col items-center justify-center gap-2 py-5 rounded-xl border border-transparent hover:border-neutral-200 dark:hover:border-neutral-800 hover:bg-white dark:hover:bg-[#121212] text-neutral-600 dark:text-neutral-400 hover:text-[#111111] dark:hover:text-white transition"
+                  whileHover={{ y: -5 }}
+                  className="flex flex-col items-center justify-center gap-2.5 py-5 rounded-2xl bg-white dark:bg-[#141414] border border-neutral-200/80 dark:border-neutral-800 shadow-[0_10px_28px_-12px_rgba(0,0,0,0.08)] hover:shadow-[0_18px_36px_-12px_rgba(0,0,0,0.14)] transition"
                 >
-                  {item.icon}
-                  <span className="font-mono text-[11px]">{item.label}</span>
+                  <img
+                    src={item.src}
+                    alt={item.label}
+                    className={`w-7 h-7 object-contain ${
+                      item.invertDark ? "dark:invert" : ""
+                    }`}
+                  />
+                  <span className="font-mono text-[11px] text-neutral-600 dark:text-neutral-400">
+                    {item.label}
+                  </span>
                 </motion.div>
               ))}
             </div>
