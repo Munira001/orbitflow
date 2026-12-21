@@ -1427,24 +1427,38 @@ export function OrbitFlowApp() {
                   {/* Provider Selector + Optional Session Key */}
                   <div className="flex flex-wrap items-center gap-2">
                     {[
-                      { id: "asi1" as const, label: "ASI:One (Built-in)" },
-                      { id: "claude" as const, label: "Claude" },
-                      { id: "openai" as const, label: "OpenAI" },
-                      { id: "deepseek" as const, label: "DeepSeek" },
-                    ].map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => setAiProvider(p.id)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
-                          aiProvider === p.id
-                            ? "bg-[#0F0F0F] text-white border-[#0F0F0F] dark:bg-[#FDDA24] dark:text-[#0F0F0F] dark:border-[#FDDA24]"
-                            : "bg-[#F6F5F0] dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-[#E5E0D5] dark:border-zinc-700 hover:bg-[#ECE8DD] dark:hover:bg-zinc-800"
-                        }`}
-                      >
-                        {p.label}
-                      </button>
-                    ))}
+                      { id: "asi1" as const, label: "ASI:One (Built-in)", logo: "/logos/asi1.svg", mono: false },
+                      { id: "claude" as const, label: "Claude", logo: "/logos/claude.svg", mono: false },
+                      { id: "openai" as const, label: "OpenAI", logo: "/logos/openai.svg", mono: true },
+                      { id: "deepseek" as const, label: "DeepSeek", logo: "/logos/deepseek.svg", mono: false },
+                    ].map((p) => {
+                      const active = aiProvider === p.id;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => setAiProvider(p.id)}
+                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
+                            active
+                              ? "bg-[#0F0F0F] text-white border-[#0F0F0F] dark:bg-[#FDDA24] dark:text-[#0F0F0F] dark:border-[#FDDA24]"
+                              : "bg-[#F6F5F0] dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-[#E5E0D5] dark:border-zinc-700 hover:bg-[#ECE8DD] dark:hover:bg-zinc-800"
+                          }`}
+                        >
+                          <img
+                            src={p.logo}
+                            alt={p.label}
+                            className={`w-4 h-4 object-contain rounded-xs ${
+                              p.mono && active
+                                ? "invert dark:invert-0"
+                                : p.mono
+                                ? "dark:invert"
+                                : ""
+                            }`}
+                          />
+                          <span>{p.label}</span>
+                        </button>
+                      );
+                    })}
                     {aiProvider !== "asi1" && (
                       <input
                         type="password"
