@@ -45,8 +45,7 @@ export function OrbitFlowApp() {
   const [tab, setTab] = useState<TabId>("overview");
   const [selectedPreset, setSelectedPreset] = useState<"AiApp" | "Agency">("AiApp");
 
-  // Wallet connector state (Freighter/Varial or Built-in Testnet Sandbox)
-  const [walletMode, setWalletMode] = useState<"sandbox" | "freighter">("sandbox");
+  // Connected Stellar wallet address (Freighter / Varial)
   const [connectedAddress, setConnectedAddress] = useState<string | null>(null);
 
   const [data, setData] = useState<TreasuryResponse | null>(null);
@@ -406,14 +405,13 @@ export function OrbitFlowApp() {
         onToggleDark={() => setDark((d) => !d)}
         selectedPreset={selectedPreset}
         onSelectPreset={setSelectedPreset}
-        onEnterApp={() => setView("app")}
-        connectedAddress={connectedAddress}
-        walletMode={walletMode}
-        onConnectFreighter={(addr) => {
-          setConnectedAddress(addr);
-          setWalletMode("freighter");
+        onEnterDashboard={(initialTab) => {
+          if (initialTab) setTab(initialTab);
+          setView("app");
         }}
-        onUseSandbox={() => setWalletMode("sandbox")}
+        connectedAddress={connectedAddress}
+        onConnectWallet={(addr) => setConnectedAddress(addr)}
+        onDisconnectWallet={() => setConnectedAddress(null)}
       />
     );
   }
@@ -426,8 +424,8 @@ export function OrbitFlowApp() {
 
   const navItems: Array<{ id: TabId; label: string; icon: React.ReactNode }> = [
     { id: "overview", label: "Overview", icon: <LayoutDashboard className="w-4 h-4" /> },
-    { id: "receive", label: "Receive & x402", icon: <ArrowDownLeft className="w-4 h-4" /> },
-    { id: "agent", label: "Agent Controls", icon: <CreditCard className="w-4 h-4" /> },
+    { id: "agent", label: "AI Agents", icon: <CreditCard className="w-4 h-4" /> },
+    { id: "receive", label: "x402 Billing", icon: <ArrowDownLeft className="w-4 h-4" /> },
     { id: "ledger", label: "Audit Ledger", icon: <Activity className="w-4 h-4" /> },
   ];
 
@@ -449,10 +447,9 @@ export function OrbitFlowApp() {
         <div className="h-16 px-5 flex items-center justify-between border-b border-zinc-200/80 dark:border-zinc-800/80">
           <button
             onClick={() => setView("landing")}
-            className="flex items-center gap-2.5 text-left"
+            className="flex items-center gap-2 text-left text-[#111111] dark:text-white"
           >
-            <OrbitFlowLogo className="w-6 h-6" />
-            <span className="font-semibold tracking-tight text-sm">OrbitFlow</span>
+            <OrbitFlowLogo className="w-4 h-4" wordmarkClass="text-[15px] font-semibold tracking-tight" />
           </button>
           <span className="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400">
             <SorobanLogo className="w-3 h-3" />
@@ -545,12 +542,9 @@ export function OrbitFlowApp() {
           <div className="flex items-center gap-2">
             <WalletConnectButton
               connectedAddress={connectedAddress}
-              walletMode={walletMode}
-              onConnectFreighter={(addr) => {
-                setConnectedAddress(addr);
-                setWalletMode("freighter");
-              }}
-              onUseSandbox={() => setWalletMode("sandbox")}
+              onConnectWallet={(addr) => setConnectedAddress(addr)}
+              onDisconnect={() => setConnectedAddress(null)}
+              variant="lime"
             />
 
             <button

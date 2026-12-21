@@ -1,20 +1,25 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowRight,
-  ArrowUpRight,
-  CheckCircle2,
-  Lock,
+  Check,
+  CreditCard,
+  Landmark,
   Moon,
-  ShieldAlert,
-  ShieldCheck,
+  Shield,
   Sun,
+  Terminal,
+  Cpu,
+  Code2,
 } from "lucide-react";
 import type { TreasuryResponse } from "@/types/treasury";
 import {
+  AgentDotGlyph,
+  ClaudeLogo,
   FreighterLogo,
+  OpenAILogo,
   OrbitFlowLogo,
   SorobanLogo,
   StellarLogo,
@@ -28,37 +33,27 @@ interface LandingViewProps {
   onToggleDark: () => void;
   selectedPreset: "AiApp" | "Agency";
   onSelectPreset: (p: "AiApp" | "Agency") => void;
-  onEnterApp: () => void;
+  onEnterDashboard: (initialTab?: "overview" | "receive" | "agent" | "ledger") => void;
   connectedAddress: string | null;
-  walletMode: "sandbox" | "freighter";
-  onConnectFreighter: (addr: string) => void;
-  onUseSandbox: () => void;
+  onConnectWallet: (address: string) => void;
+  onDisconnectWallet: () => void;
 }
 
-const LIVE_FEED_EVENTS = [
+const AUDIT_FEED = [
   {
-    id: "ev-1",
-    tag: "x402 INCOMING",
-    title: "Customer #1001 · Inference API",
-    amount: "+20.00 XLM",
-    detail: "Split 70% Op · 20% Yield · 10% Tax",
-    status: "SETTLED" as const,
+    title: "Settle x402 inference call",
+    detail: "Auto-split 70/20/10 · +20.00 XLM",
+    time: "just now",
   },
   {
-    id: "ev-2",
-    tag: "AGENT SPEND",
-    title: "Allowlisted Oracle Vendor",
-    amount: "-12.00 XLM",
-    detail: "Within 50 XLM per-tx Soroban cap",
-    status: "SETTLED" as const,
+    title: "Pay Cloud GPU Vendor",
+    detail: "Within per-tx cap · -12.00 XLM",
+    time: "14s ago",
   },
   {
-    id: "ev-3",
-    tag: "GUARDRAIL BLOCKED",
-    title: "Rogue Agent Spend Attempt",
-    amount: "95.00 XLM",
-    detail: "Rejected on-chain · Error #8 PerTxLimit",
-    status: "BLOCKED" as const,
+    title: "Block unapproved payee",
+    detail: "Rejected by Soroban · PayeeNotAllowed (#7)",
+    time: "38s ago",
   },
 ];
 
@@ -68,356 +63,836 @@ export function LandingView({
   onToggleDark,
   selectedPreset,
   onSelectPreset,
-  onEnterApp,
+  onEnterDashboard,
   connectedAddress,
-  walletMode,
-  onConnectFreighter,
-  onUseSandbox,
+  onConnectWallet,
+  onDisconnectWallet,
 }: LandingViewProps) {
-  const [activeFeedIdx, setActiveFeedIdx] = useState(0);
+  const [auditIdx, setAuditIdx] = useState(0);
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setActiveFeedIdx((i) => (i + 1) % LIVE_FEED_EVENTS.length);
+    const id = setInterval(() => {
+      setAuditIdx((v) => (v + 1) % AUDIT_FEED.length);
     }, 3200);
-    return () => clearInterval(timer);
+    return () => clearInterval(id);
   }, []);
 
-  const contractId =
-    data?.contract_id || "CCYLKXZTIISWNRBT4YQMHBD7XRPC4MSID5VPX2RNUNZACQFNFV3QJCS6";
-  const totalBalance = data?.state.balances_xlm.total ?? 108;
-  const txCount = data?.state.tx_count ?? 3;
-  const activeEvent = LIVE_FEED_EVENTS[activeFeedIdx];
+  const state = data?.state;
+  const dailySpent = state?.agent_policy.spent_today_xlm ?? 12;
+  const dailyLimit = state?.agent_policy.daily_limit_xlm ?? 150;
+  const perTxLimit = state?.agent_policy.per_tx_limit_xlm ?? 50;
+  const budgetPct = Math.min(100, Math.max(8, (dailySpent / Math.max(1, dailyLimit)) * 100));
+  const contractShort = data?.contract_id
+    ? `••${data.contract_id.slice(-4)}`
+    : "••JCS6";
+
+  const currentAudit = AUDIT_FEED[auditIdx];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAFAF9] dark:bg-[#0A0A0B] text-[#111113] dark:text-[#F4F4F5] relative overflow-hidden">
-      {/* Subtle architectural hairline grid (Ramp Agents institutional aesthetic) */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-[0.38] dark:opacity-[0.16]"
-        style={{
-          backgroundImage:
-            "linear-gradient(to right, rgba(161,161,170,0.18) 1px, transparent 1px), linear-gradient(to bottom, rgba(161,161,170,0.18) 1px, transparent 1px)",
-          backgroundSize: "64px 64px",
-        }}
-      />
+    <div className="min-h-screen bg-[#FAFAF8] dark:bg-[#0A0A0A] text-[#111111] dark:text-[#F5F5F3] transition-colors overflow-x-hidden">
+      {/* Exact Ramp Agents Sticky Header */}
+      <header className="sticky top-0 z-30 border-b border-neutral-200/80 dark:border-neutral-800/80 bg-[#FAFAF8]/90 dark:bg-[#0A0A0A]/90 backdrop-blur-md">
+        <div className="max-w-[1180px] mx-auto px-6 h-16 flex items-center justify-between gap-4">
+          <button
+            type="button"
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            className="text-[#111111] dark:text-white"
+          >
+            <OrbitFlowLogo className="w-5 h-5" />
+          </button>
 
-      {/* Top Navigation */}
-      <header className="relative z-20 w-full border-b border-zinc-200/80 dark:border-zinc-800/80 bg-[#FAFAF9]/85 dark:bg-[#0A0A0B]/85 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <OrbitFlowLogo className="w-7 h-7" />
-            <span className="font-semibold tracking-tight text-[15px]">OrbitFlow</span>
-            <span className="hidden lg:inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-0.5 rounded-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] text-zinc-600 dark:text-zinc-400">
-              <StellarLogo className="w-3.5 h-3.5 text-zinc-800 dark:text-zinc-200" />
-              STELLAR PROTOCOL 30
-            </span>
-          </div>
+          <nav className="hidden md:flex items-center gap-7 text-[13px] text-neutral-600 dark:text-neutral-400">
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+              className="inline-flex items-center gap-1.5 text-neutral-900 dark:text-white font-medium"
+            >
+              <kbd className="font-mono text-[11px] text-neutral-400">[H]</kbd>
+              Home
+            </button>
+            <button
+              type="button"
+              onClick={() => onEnterDashboard("overview")}
+              className="inline-flex items-center gap-1.5 hover:text-neutral-900 dark:hover:text-white transition"
+            >
+              <kbd className="font-mono text-[11px] text-neutral-400">[T]</kbd>
+              Treasury
+            </button>
+            <button
+              type="button"
+              onClick={() => onEnterDashboard("agent")}
+              className="inline-flex items-center gap-1.5 hover:text-neutral-900 dark:hover:text-white transition"
+            >
+              <kbd className="font-mono text-[11px] text-neutral-400">[A]</kbd>
+              Agents
+            </button>
+            <button
+              type="button"
+              onClick={() => onEnterDashboard("receive")}
+              className="inline-flex items-center gap-1.5 hover:text-neutral-900 dark:hover:text-white transition"
+            >
+              <kbd className="font-mono text-[11px] text-neutral-400">[X]</kbd>
+              x402
+            </button>
+          </nav>
 
           <div className="flex items-center gap-2.5">
             <WalletConnectButton
               connectedAddress={connectedAddress}
-              walletMode={walletMode}
-              onConnectFreighter={onConnectFreighter}
-              onUseSandbox={onUseSandbox}
+              onConnectWallet={onConnectWallet}
+              onDisconnect={onDisconnectWallet}
+              variant="lime"
             />
             <button
+              type="button"
               onClick={onToggleDark}
               aria-label="Toggle color theme"
-              className="p-2 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors"
+              className="p-2 rounded-lg text-neutral-500 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/50 dark:hover:bg-neutral-800/60 transition"
             >
               {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-            <button
-              onClick={onEnterApp}
-              className="px-4 py-2 rounded-md text-xs font-medium bg-[#111113] text-white dark:bg-[#F4F4F5] dark:text-[#0A0A0B] hover:opacity-90 transition-opacity"
-            >
-              Open Treasury
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main Editorial Hero */}
-      <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-6 py-14 md:py-20">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          {/* Left Editorial Column */}
+      {/* HERO — Exact Ramp Agents Centered Editorial Hero on Crisp Architectural Grid */}
+      <section className="relative border-b border-neutral-200/80 dark:border-neutral-800/80">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage: dark
+              ? "linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px)"
+              : "linear-gradient(to right, rgba(0,0,0,0.035) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,0.035) 1px, transparent 1px)",
+            backgroundSize: "52px 52px",
+          }}
+        />
+
+        <div className="relative max-w-[920px] mx-auto px-6 pt-24 pb-24 text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45 }}
+            className="inline-flex items-center gap-3 px-3.5 py-1.5 rounded-full border border-neutral-200 dark:border-neutral-800 bg-white/90 dark:bg-[#121212]/90 shadow-xs mb-8"
+          >
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-neutral-800 dark:text-neutral-200">
+              <StellarLogo className="w-3.5 h-3.5" />
+              Stellar Protocol 30
+            </span>
+            <span className="text-neutral-300 dark:text-neutral-700">·</span>
+            <X402Logo className="h-3.5 text-neutral-800 dark:text-neutral-200" />
+            <span className="text-neutral-300 dark:text-neutral-700">·</span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-mono text-neutral-500">
+              <SorobanLogo className="w-3.5 h-3.5" />
+              Soroban
+            </span>
+          </motion.div>
+
+          <motion.h1
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, delay: 0.05 }}
+            className="text-5xl sm:text-[64px] font-medium tracking-[-0.04em] leading-[1.03] text-[#111111] dark:text-white"
+          >
+            Treasury for companies
+            <br />
+            that run on agents
+          </motion.h1>
+
+          <motion.p
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.55, delay: 0.12 }}
+            className="mt-6 text-[17px] leading-relaxed text-neutral-600 dark:text-neutral-400 max-w-xl mx-auto"
+          >
+            Muxed deposits, 3-jar auto-splits, x402 agent billing, and on-chain
+            spending guardrails. Built for AI agents to use and founders to
+            control on Stellar.
+          </motion.p>
+
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-            className="lg:col-span-6 space-y-7"
+            transition={{ duration: 0.55, delay: 0.18 }}
+            className="mt-9 flex flex-wrap items-center justify-center gap-3"
           >
-            <div className="flex flex-wrap items-center gap-2">
-              <X402Logo />
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono px-2 py-0.5 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] text-zinc-600 dark:text-zinc-400">
-                <SorobanLogo className="w-3.5 h-3.5" />
-                Soroban Smart Treasury
-              </span>
-            </div>
-
-            <h1 className="text-4xl sm:text-5xl md:text-[54px] font-semibold tracking-[-0.035em] leading-[1.04] text-[#111113] dark:text-[#FAFAFA]">
-              Give your AI agents bank accounts with unbypassable limits.
-            </h1>
-
-            <p className="text-base text-zinc-600 dark:text-zinc-400 max-w-lg leading-relaxed">
-              Accept per-call <strong className="font-medium text-zinc-900 dark:text-zinc-200">x402</strong>{" "}
-              payments into unique Stellar muxed addresses, automatically split revenue into
-              operating, yield, and tax jars, and enforce hard on-chain spending caps.
-            </p>
-
-            {/* Preset Switcher */}
-            <div className="space-y-2 pt-1">
-              <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                Treasury Operating Preset
-              </div>
-              <div className="inline-grid grid-cols-2 p-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] shadow-sm">
-                <button
-                  onClick={() => onSelectPreset("AiApp")}
-                  className={`px-4 py-2 text-xs font-medium rounded-md transition-all ${
-                    selectedPreset === "AiApp"
-                      ? "bg-[#111113] text-white dark:bg-[#F4F4F5] dark:text-[#0A0A0B]"
-                      : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
-                  }`}
-                >
-                  AI App Treasury (70/20/10)
-                </button>
-                <button
-                  onClick={() => onSelectPreset("Agency")}
-                  className={`px-4 py-2 text-xs font-medium rounded-md transition-all ${
-                    selectedPreset === "Agency"
-                      ? "bg-[#111113] text-white dark:bg-[#F4F4F5] dark:text-[#0A0A0B]"
-                      : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
-                  }`}
-                >
-                  Agency Treasury (60/25/15)
-                </button>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3.5 pt-2">
-              <motion.button
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={onEnterApp}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-md text-sm font-medium bg-[#111113] text-white dark:bg-[#F4F4F5] dark:text-[#0A0A0B] shadow-sm"
-              >
-                Open Live Treasury
-                <ArrowRight className="w-4 h-4" />
-              </motion.button>
-              <a
-                href={`https://stellar.expert/explorer/testnet/contract/${contractId}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-4 py-3 rounded-md text-sm font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-900 transition-colors"
-              >
-                <StellarLogo className="w-4 h-4" />
-                Verify Contract
-                <ArrowUpRight className="w-4 h-4" />
-              </a>
-            </div>
+            <button
+              type="button"
+              onClick={() => onEnterDashboard("overview")}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#E4F222] hover:bg-[#D9E71E] border border-[#D4E218] text-[#111111] text-[14px] font-medium transition active:scale-[0.98]"
+            >
+              Open Treasury
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onEnterDashboard("receive")}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-white dark:bg-[#141414] border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-900 text-[#111111] dark:text-white text-[14px] font-medium transition"
+            >
+              Launch x402 Billing
+            </button>
           </motion.div>
 
-          {/* Right Interactive Floating Ramp Agents Card Stack */}
+          {/* Compact Preset Toggle */}
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-            className="lg:col-span-6 relative"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.5, delay: 0.25 }}
+            className="mt-8 inline-flex items-center p-1 rounded-lg border border-neutral-200/90 dark:border-neutral-800 bg-white/80 dark:bg-[#121212]/80 text-xs"
           >
-            {/* Floating Main Treasury Card */}
-            <motion.div
-              animate={{ y: [0, -6, 0] }}
-              transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
-              className="rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-[#111113] shadow-[0_20px_50px_-20px_rgba(0,0,0,0.12)] dark:shadow-[0_20px_50px_-20px_rgba(0,0,0,0.65)] divide-y divide-zinc-200/80 dark:divide-zinc-800/80"
+            <button
+              type="button"
+              onClick={() => onSelectPreset("AiApp")}
+              className={`px-3 py-1 rounded-md font-medium transition ${
+                selectedPreset === "AiApp"
+                  ? "bg-[#111111] text-white dark:bg-white dark:text-[#111111]"
+                  : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
+              }`}
             >
-              {/* Card Header */}
-              <div className="p-5 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <OrbitFlowLogo className="w-6 h-6" />
-                  <div>
-                    <div className="text-xs font-semibold">OrbitFlow Vault · Testnet</div>
-                    <div className="text-[11px] font-mono text-zinc-500">
-                      {contractId.slice(0, 8)}…{contractId.slice(-8)}
-                    </div>
-                  </div>
-                </div>
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-full border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  LIVE ON-CHAIN
-                </span>
-              </div>
-
-              {/* Balance & Animated 3-Jar Distribution Bar */}
-              <div className="p-5 space-y-4">
-                <div className="flex items-baseline justify-between">
-                  <div>
-                    <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-500">
-                      Total Treasury Balance
-                    </div>
-                    <div className="mt-1 text-3xl font-semibold font-mono tabular-nums tracking-tight">
-                      {totalBalance.toLocaleString(undefined, {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}{" "}
-                      <span className="text-sm font-normal text-zinc-500">XLM</span>
-                    </div>
-                  </div>
-                  <div className="text-right text-[11px] font-mono text-zinc-500">
-                    <div>{txCount} settled txs</div>
-                    <div>Protocol 30 Bell</div>
-                  </div>
-                </div>
-
-                {/* Animated Split Allocation Bar */}
-                <div className="space-y-2">
-                  <div className="h-2 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden flex gap-0.5">
-                    <motion.div
-                      animate={{ width: selectedPreset === "Agency" ? "60%" : "70%" }}
-                      transition={{ duration: 0.45 }}
-                      className="h-full bg-[#111113] dark:bg-[#F4F4F5]"
-                    />
-                    <motion.div
-                      animate={{ width: selectedPreset === "Agency" ? "25%" : "20%" }}
-                      transition={{ duration: 0.45 }}
-                      className="h-full bg-emerald-600 dark:bg-emerald-500"
-                    />
-                    <motion.div
-                      animate={{ width: selectedPreset === "Agency" ? "15%" : "10%" }}
-                      transition={{ duration: 0.45 }}
-                      className="h-full bg-zinc-400 dark:bg-zinc-600"
-                    />
-                  </div>
-                  <div className="flex justify-between text-[11px] font-mono text-zinc-500">
-                    <span>Operating {selectedPreset === "Agency" ? "60%" : "70%"}</span>
-                    <span>Yield {selectedPreset === "Agency" ? "25%" : "20%"}</span>
-                    <span>Tax {selectedPreset === "Agency" ? "15%" : "10%"}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Animated Live Authorization Feed (Ramp Agents signature motion) */}
-              <div className="p-5 space-y-3">
-                <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-wider text-zinc-500">
-                  <span>Live Soroban Policy Stream</span>
-                  <div className="flex gap-1">
-                    {LIVE_FEED_EVENTS.map((ev, idx) => (
-                      <button
-                        key={ev.id}
-                        onClick={() => setActiveFeedIdx(idx)}
-                        aria-label={`Show ${ev.tag}`}
-                        className={`h-1.5 rounded-full transition-all ${
-                          idx === activeFeedIdx
-                            ? "w-4 bg-[#111113] dark:bg-[#F4F4F5]"
-                            : "w-1.5 bg-zinc-300 dark:bg-zinc-700"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                <div className="min-h-[76px]">
-                  <AnimatePresence mode="wait">
-                    <motion.div
-                      key={activeEvent.id}
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
-                      transition={{ duration: 0.25 }}
-                      className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 ${
-                        activeEvent.status === "SETTLED"
-                          ? "border-zinc-200 dark:border-zinc-800 bg-[#FAFAF9] dark:bg-[#18181B]"
-                          : "border-red-200 dark:border-red-900/60 bg-red-50/70 dark:bg-red-950/25"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        {activeEvent.status === "SETTLED" ? (
-                          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                        ) : (
-                          <ShieldAlert className="w-4 h-4 shrink-0 text-red-600 dark:text-red-400" />
-                        )}
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-zinc-500">
-                              {activeEvent.tag}
-                            </span>
-                          </div>
-                          <div className="text-xs font-semibold truncate">{activeEvent.title}</div>
-                          <div className="text-[11px] text-zinc-500 truncate">
-                            {activeEvent.detail}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <div className="text-xs font-mono font-semibold tabular-nums">
-                          {activeEvent.amount}
-                        </div>
-                        <div
-                          className={`text-[10px] font-mono ${
-                            activeEvent.status === "SETTLED"
-                              ? "text-emerald-700 dark:text-emerald-400"
-                              : "text-red-600 dark:text-red-400"
-                          }`}
-                        >
-                          {activeEvent.status}
-                        </div>
-                      </div>
-                    </motion.div>
-                  </AnimatePresence>
-                </div>
-              </div>
-            </motion.div>
-
-            {/* Secondary Floating Guardrail Pill */}
-            <motion.div
-              animate={{ y: [0, 5, 0] }}
-              transition={{ duration: 5.2, repeat: Infinity, ease: "easeInOut", delay: 0.4 }}
-              className="hidden sm:flex items-center justify-between gap-4 mt-4 px-4 py-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-[#111113]/95 shadow-sm text-xs"
+              AI App Treasury (70 / 20 / 10)
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectPreset("Agency")}
+              className={`px-3 py-1 rounded-md font-medium transition ${
+                selectedPreset === "Agency"
+                  ? "bg-[#111111] text-white dark:bg-white dark:text-[#111111]"
+                  : "text-neutral-500 hover:text-neutral-900 dark:hover:text-white"
+              }`}
             >
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
-                <span className="font-medium">Agent Guardrails Active</span>
-              </div>
-              <div className="flex items-center gap-3 font-mono text-[11px] text-zinc-500">
-                <span>Per-Tx: {data?.state.agent_policy.per_tx_limit_xlm ?? 50} XLM</span>
-                <span>·</span>
-                <span>Daily: {data?.state.agent_policy.daily_limit_xlm ?? 150} XLM</span>
-                <Lock className="w-3.5 h-3.5 text-zinc-400" />
-              </div>
-            </motion.div>
+              Agency Treasury (60 / 25 / 15)
+            </button>
           </motion.div>
         </div>
+      </section>
 
-        {/* Authentic Powered-By Brand Logo Strip */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.5, delay: 0.25 }}
-          className="mt-16 pt-8 border-t border-zinc-200/80 dark:border-zinc-800/80"
-        >
-          <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-400 mb-4">
-            Built natively on Stellar 2026 infrastructure
+      {/* SECTION 1 — Exact Ramp Agents "We've all got new coworkers" Floating Agent Card + 4 Callouts */}
+      <section className="max-w-[1140px] mx-auto px-6 py-24">
+        <div className="text-center max-w-2xl mx-auto">
+          <h2 className="text-3xl sm:text-[42px] font-medium tracking-[-0.03em] text-[#111111] dark:text-white">
+            We&apos;ve all got new coworkers
+          </h2>
+          <p className="mt-4 text-[16px] leading-relaxed text-neutral-600 dark:text-neutral-400">
+            Agents are becoming part of how companies get work done. OrbitFlow
+            gives each one a Soroban identity, an owner, a live Stellar budget,
+            and approved x402 ways to pay, with every action recorded on-chain.
+          </p>
+        </div>
+
+        {/* Centerpiece Floating Card + Left/Right Callout Pointers */}
+        <div className="mt-16 grid lg:grid-cols-[1fr_400px_1fr] items-center gap-8 lg:gap-0">
+          {/* Left Callouts */}
+          <div className="hidden lg:flex flex-col justify-between h-[360px] pr-6 text-right">
+            <div className="flex items-start justify-end gap-4">
+              <div className="max-w-[230px]">
+                <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-neutral-500">
+                  Identity
+                </div>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-neutral-600 dark:text-neutral-400">
+                  A durable Stellar address and owner for every AI agent that
+                  spends.
+                </p>
+              </div>
+              <div className="mt-2 flex items-center">
+                <div className="w-12 h-px bg-neutral-300 dark:bg-neutral-700" />
+                <div className="w-2 h-2 rounded-full border border-neutral-400 dark:border-neutral-500 bg-[#FAFAF8] dark:bg-[#0A0A0A]" />
+              </div>
+            </div>
+
+            <div className="flex items-start justify-end gap-4">
+              <div className="max-w-[230px]">
+                <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-neutral-500">
+                  Capabilities
+                </div>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-neutral-600 dark:text-neutral-400">
+                  Only approved Stellar payment rails, x402 endpoints, and
+                  muxed vault sources.
+                </p>
+              </div>
+              <div className="mt-2 flex items-center">
+                <div className="w-12 h-px bg-neutral-300 dark:bg-neutral-700" />
+                <div className="w-2 h-2 rounded-full border border-neutral-400 dark:border-neutral-500 bg-[#FAFAF8] dark:bg-[#0A0A0A]" />
+              </div>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-x-8 gap-y-4 text-zinc-600 dark:text-zinc-400">
-            <div className="inline-flex items-center gap-2 text-xs font-semibold">
-              <StellarLogo className="w-5 h-5 text-zinc-900 dark:text-zinc-100" />
-              <span>Stellar Network</span>
+
+          {/* Center Floating Agent Card */}
+          <motion.div
+            animate={{ y: [0, -8, 0] }}
+            transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut" }}
+            className="rounded-2xl border border-neutral-200/90 dark:border-neutral-800 bg-white dark:bg-[#121212] p-6 shadow-[0_32px_70px_-24px_rgba(0,0,0,0.16)] dark:shadow-[0_32px_70px_-24px_rgba(0,0,0,0.75)]"
+          >
+            {/* Card Header */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <motion.div
+                  animate={{ rotate: 360 }}
+                  transition={{ duration: 24, repeat: Infinity, ease: "linear" }}
+                  className="text-[#111111] dark:text-white"
+                >
+                  <AgentDotGlyph className="w-6 h-6" />
+                </motion.div>
+                <span className="text-[18px] font-medium tracking-[-0.02em] text-[#111111] dark:text-white">
+                  Treasury Agent
+                </span>
+              </div>
+              <div className="text-right">
+                <div className="font-mono text-[9px] uppercase tracking-[0.12em] text-neutral-400">
+                  Manager
+                </div>
+                <div className="text-[12px] font-medium text-neutral-700 dark:text-neutral-300">
+                  OrbitFlow Admin
+                </div>
+              </div>
             </div>
-            <div className="inline-flex items-center gap-2 text-xs font-semibold">
-              <SorobanLogo className="w-4 h-4 text-zinc-900 dark:text-zinc-100" />
-              <span>Soroban Protocol 30</span>
+
+            {/* Live Budget Bar */}
+            <div className="mt-5">
+              <div className="flex items-center justify-between text-[12px]">
+                <span className="text-neutral-500">Budget</span>
+                <span className="font-mono font-medium text-neutral-900 dark:text-neutral-100 tabular-nums">
+                  {dailySpent.toFixed(0)} of {dailyLimit.toFixed(0)} XLM today
+                </span>
+              </div>
+              <div className="mt-2 h-1.5 w-full rounded-full bg-neutral-200/80 dark:bg-neutral-800 overflow-hidden">
+                <motion.div
+                  initial={{ width: 0 }}
+                  whileInView={{ width: `${budgetPct}%` }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.9, ease: "easeOut" }}
+                  className="h-full rounded-full bg-[#111111] dark:bg-[#E4F222]"
+                />
+              </div>
             </div>
-            <div className="inline-flex items-center gap-2 text-xs font-semibold">
-              <X402Logo />
-              <span>Agent Payment Rails</span>
+
+            {/* Policy Checkmarks */}
+            <div className="mt-5 space-y-2.5 text-[13px] text-neutral-700 dark:text-neutral-300">
+              <div className="flex items-center gap-2.5">
+                <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <Check className="w-3 h-3" />
+                </span>
+                <span>Allowlisted vendors only</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <Check className="w-3 h-3" />
+                </span>
+                <span>On-chain Soroban receipts</span>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <Check className="w-3 h-3" />
+                </span>
+                <span>Blocked above {perTxLimit.toFixed(0)} XLM per tx</span>
+              </div>
             </div>
-            <div className="inline-flex items-center gap-2 text-xs font-semibold">
-              <FreighterLogo className="w-4 h-4 text-zinc-900 dark:text-zinc-100" />
-              <span>Freighter / Varial Wallet</span>
+
+            {/* Payment Methods & Funding */}
+            <div className="mt-5 pt-4 border-t border-neutral-100 dark:border-neutral-800/80">
+              <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-neutral-400 mb-3">
+                Payment methods &amp; funding
+              </div>
+              <div className="space-y-2.5 text-[13px]">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-2.5 text-neutral-800 dark:text-neutral-200">
+                    <StellarLogo className="w-4 h-4 text-neutral-500" />
+                    Stellar XLM
+                  </span>
+                  <span className="font-mono text-[12px] text-neutral-400">
+                    ••7IHP
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-2.5 text-neutral-800 dark:text-neutral-200">
+                    <img
+                      src="/logos/x402.png"
+                      alt="x402"
+                      className="w-4 h-4 object-contain opacity-70 dark:invert"
+                    />
+                    x402 Rail
+                  </span>
+                  <span className="font-mono text-[12px] text-neutral-400">
+                    HTTP 402
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-2.5 text-neutral-800 dark:text-neutral-200">
+                    <Landmark className="w-4 h-4 text-neutral-500" />
+                    Soroban Vault
+                  </span>
+                  <span className="font-mono text-[12px] text-neutral-400">
+                    {contractShort}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Live Cycling Audit Trail */}
+            <div className="mt-5 pt-4 border-t border-neutral-100 dark:border-neutral-800/80">
+              <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-neutral-400 mb-2.5">
+                Audit trail
+              </div>
+              <div className="min-h-[42px]">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={currentAudit.title}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.25 }}
+                    className="flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <AgentDotGlyph className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-medium text-neutral-900 dark:text-neutral-100 truncate">
+                          {currentAudit.title}
+                        </div>
+                        <div className="text-[11px] font-mono text-neutral-400 truncate">
+                          {currentAudit.detail}
+                        </div>
+                      </div>
+                    </div>
+                    <span className="text-[11px] text-neutral-400 shrink-0">
+                      {currentAudit.time}
+                    </span>
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </div>
+          </motion.div>
+
+          {/* Right Callouts */}
+          <div className="hidden lg:flex flex-col justify-between h-[360px] pl-6 text-left">
+            <div className="flex items-start gap-4">
+              <div className="mt-2 flex items-center">
+                <div className="w-2 h-2 rounded-full border border-neutral-400 dark:border-neutral-500 bg-[#FAFAF8] dark:bg-[#0A0A0A]" />
+                <div className="w-12 h-px bg-neutral-300 dark:bg-neutral-700" />
+              </div>
+              <div className="max-w-[230px]">
+                <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-neutral-500">
+                  Policy
+                </div>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-neutral-600 dark:text-neutral-400">
+                  A per-tx cap, daily limit, and payee allowlist enforced on-chain
+                  before money moves.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-4">
+              <div className="mt-2 flex items-center">
+                <div className="w-2 h-2 rounded-full border border-neutral-400 dark:border-neutral-500 bg-[#FAFAF8] dark:bg-[#0A0A0A]" />
+                <div className="w-12 h-px bg-neutral-300 dark:bg-neutral-700" />
+              </div>
+              <div className="max-w-[230px]">
+                <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-neutral-500">
+                  Audit trail
+                </div>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-neutral-600 dark:text-neutral-400">
+                  Every x402 payment, 3-jar split, and blocked attempt recorded on
+                  Stellar Explorer.
+                </p>
+              </div>
             </div>
           </div>
-        </motion.div>
-      </main>
+        </div>
+      </section>
+
+      {/* SECTION 2 — 01 · IDENTITY (Exact Ramp Agents 2-Column + Floating Attribution Table) */}
+      <section className="max-w-[1140px] mx-auto px-6 py-20 border-t border-neutral-200/80 dark:border-neutral-800/80">
+        <div className="grid lg:grid-cols-12 gap-12 items-center">
+          <div className="lg:col-span-5 space-y-4">
+            <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-neutral-400">
+              01 · Identity
+            </div>
+            <h3 className="text-3xl sm:text-[38px] font-medium tracking-[-0.03em] leading-[1.1] text-[#111111] dark:text-white">
+              Let agents act with the right identity.
+            </h3>
+            <p className="text-[15px] leading-relaxed text-neutral-600 dark:text-neutral-400">
+              Give every AI agent its own Soroban signer and every customer its
+              own Protocol 30 muxed deposit address. Every financial action stays
+              attributed from x402 request through treasury reconciliation.
+            </p>
+            <button
+              type="button"
+              onClick={() => onEnterDashboard("agent")}
+              className="inline-flex items-center gap-2 pt-2 text-[14px] font-medium text-[#111111] dark:text-white hover:opacity-70 transition"
+            >
+              Open Agent Controls
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.5 }}
+            className="lg:col-span-7"
+          >
+            <div className="rounded-2xl border border-neutral-200/90 dark:border-neutral-800 bg-white dark:bg-[#121212] shadow-[0_24px_56px_-20px_rgba(0,0,0,0.1)] overflow-hidden">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-neutral-100 dark:border-neutral-800 text-[11px] text-neutral-400 font-medium">
+                    <th className="px-5 py-3.5 font-medium">Endpoint / Vendor</th>
+                    <th className="px-5 py-3.5 font-medium">Signer</th>
+                    <th className="px-5 py-3.5 font-medium text-right">Amount</th>
+                    <th className="px-5 py-3.5 font-medium text-right">Rail</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-100 dark:divide-neutral-800/80 text-[13px]">
+                  <tr>
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-3">
+                        <span className="w-9 h-9 rounded-full bg-[#EFECE6] dark:bg-[#1C1C1A] flex items-center justify-center shrink-0">
+                          <img
+                            src="/logos/x402.png"
+                            alt="x402"
+                            className="w-4 h-4 object-contain dark:invert"
+                          />
+                        </span>
+                        <div>
+                          <div className="font-medium text-neutral-900 dark:text-neutral-100">
+                            x402 Inference API
+                          </div>
+                          <div className="text-[11px] text-neutral-400">
+                            Customer #1001 · Auto-split
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-7 h-7 rounded-full bg-amber-100/80 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 flex items-center justify-center">
+                          <ClaudeLogo className="w-3.5 h-3.5" />
+                        </span>
+                        <div>
+                          <div className="font-medium text-neutral-900 dark:text-neutral-100">
+                            Claude Agent
+                          </div>
+                          <div className="text-[11px] text-neutral-400">
+                            On behalf of OrbitFlow
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-5 py-4 text-right font-mono font-medium text-emerald-700 dark:text-emerald-400 tabular-nums">
+                      +20.00 XLM
+                    </td>
+                    <td className="px-5 py-4 text-right font-mono text-[12px] text-neutral-500">
+                      x402
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-3">
+                        <span className="w-9 h-9 rounded-full bg-[#EFECE6] dark:bg-[#1C1C1A] flex items-center justify-center shrink-0">
+                          <StellarLogo className="w-4 h-4 text-neutral-900 dark:text-white" />
+                        </span>
+                        <div>
+                          <div className="font-medium text-neutral-900 dark:text-neutral-100">
+                            Cloud GPU Vendor
+                          </div>
+                          <div className="text-[11px] text-neutral-400">
+                            Allowlisted payee
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-7 h-7 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-white flex items-center justify-center">
+                          <AgentDotGlyph className="w-3.5 h-3.5" />
+                        </span>
+                        <div className="font-medium text-neutral-900 dark:text-neutral-100">
+                          Treasury Agent
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-5 py-4 text-right font-mono font-medium text-neutral-900 dark:text-neutral-100 tabular-nums">
+                      -12.00 XLM
+                    </td>
+                    <td className="px-5 py-4 text-right font-mono text-[12px] text-neutral-500">
+                      Soroban
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-3">
+                        <span className="w-9 h-9 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                          <Shield className="w-4 h-4" />
+                        </span>
+                        <div>
+                          <div className="font-medium text-neutral-900 dark:text-neutral-100">
+                            Unapproved Payee
+                          </div>
+                          <div className="text-[11px] text-rose-600 dark:text-rose-400">
+                            Blocked on-chain (#7)
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-7 h-7 rounded-full bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-white flex items-center justify-center">
+                          <AgentDotGlyph className="w-3.5 h-3.5" />
+                        </span>
+                        <div className="font-medium text-neutral-900 dark:text-neutral-100">
+                          Treasury Agent
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-5 py-4 text-right font-mono font-medium text-rose-600 dark:text-rose-400 line-through tabular-nums">
+                      80.00 XLM
+                    </td>
+                    <td className="px-5 py-4 text-right font-mono text-[12px] text-rose-600 dark:text-rose-400">
+                      Blocked
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* SECTION 3 — 02 · PAYMENTS (EXACT Ramp Agents Floating Medallions + Tilted Card!) */}
+      <section className="max-w-[1140px] mx-auto px-6 py-24 border-t border-neutral-200/80 dark:border-neutral-800/80">
+        <div className="grid lg:grid-cols-12 gap-12 items-center">
+          {/* Left: Floating Medallion Cluster */}
+          <div className="lg:col-span-6 relative h-[340px] flex items-center justify-center select-none">
+            {/* Top-Left Floating Medallion: Official Stellar Logo */}
+            <motion.div
+              animate={{ y: [0, -10, 0] }}
+              transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut" }}
+              className="absolute top-2 left-[12%] sm:left-[18%] w-24 h-24 rounded-full bg-[#EFECE6] dark:bg-[#191917] border border-neutral-300/60 dark:border-neutral-700/60 shadow-[0_20px_40px_-14px_rgba(0,0,0,0.16)] flex flex-col items-center justify-center gap-1"
+            >
+              <StellarLogo className="w-8 h-8 text-[#111111] dark:text-white" />
+              <span className="font-mono text-[9px] uppercase tracking-wider text-neutral-500">
+                Stellar
+              </span>
+            </motion.div>
+
+            {/* Top-Right Floating Medallion: Official x402 Logo */}
+            <motion.div
+              animate={{ y: [0, -12, 0] }}
+              transition={{
+                duration: 5.4,
+                repeat: Infinity,
+                ease: "easeInOut",
+                delay: 0.6,
+              }}
+              className="absolute top-0 right-[12%] sm:right-[16%] w-24 h-24 rounded-full bg-[#EFECE6] dark:bg-[#191917] border border-neutral-300/60 dark:border-neutral-700/60 shadow-[0_20px_40px_-14px_rgba(0,0,0,0.16)] flex flex-col items-center justify-center gap-1"
+            >
+              <img
+                src="/logos/x402.png"
+                alt="x402"
+                className="w-8 h-8 object-contain dark:invert"
+              />
+              <span className="font-mono text-[10px] font-bold text-neutral-800 dark:text-neutral-200">
+                x402
+              </span>
+            </motion.div>
+
+            {/* Bottom-Left Floating Medallion: Freighter / Wallet */}
+            <motion.div
+              animate={{ y: [0, 10, 0] }}
+              transition={{
+                duration: 5.1,
+                repeat: Infinity,
+                ease: "easeInOut",
+                delay: 1.1,
+              }}
+              className="absolute bottom-2 left-[14%] sm:left-[20%] w-20 h-20 rounded-full bg-[#EFECE6] dark:bg-[#191917] border border-neutral-300/60 dark:border-neutral-700/60 shadow-[0_18px_36px_-14px_rgba(0,0,0,0.15)] flex flex-col items-center justify-center gap-1"
+            >
+              <div className="w-10 h-10 rounded-full bg-[#111111] dark:bg-[#E4F222] text-white dark:text-[#111111] flex items-center justify-center font-mono text-[10px] font-bold">
+                P30
+              </div>
+            </motion.div>
+
+            {/* Bottom-Right Floating Medallion: Soroban Policy Shield */}
+            <motion.div
+              animate={{ y: [0, 11, 0] }}
+              transition={{
+                duration: 4.6,
+                repeat: Infinity,
+                ease: "easeInOut",
+                delay: 0.3,
+              }}
+              className="absolute bottom-0 right-[14%] sm:right-[18%] w-22 h-22 p-5 rounded-full bg-[#EFECE6] dark:bg-[#191917] border border-neutral-300/60 dark:border-neutral-700/60 shadow-[0_20px_40px_-14px_rgba(0,0,0,0.16)] flex items-center justify-center"
+            >
+              <SorobanLogo className="w-8 h-8 text-[#111111] dark:text-white" />
+            </motion.div>
+
+            {/* Center Floating Slightly-Tilted Tactile Treasury Card */}
+            <motion.div
+              animate={{ y: [0, -6, 0], rotate: [1.5, 0.5, 1.5] }}
+              transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+              className="relative z-10 w-56 h-36 rounded-xl bg-[#EAE6DF] dark:bg-[#1E1E1B] border border-neutral-300/80 dark:border-neutral-700/80 shadow-[0_28px_60px_-18px_rgba(0,0,0,0.22)] p-4 flex flex-col justify-between"
+            >
+              <div className="flex items-center justify-between">
+                <OrbitFlowLogo
+                  className="w-3.5 h-3.5"
+                  wordmarkClass="text-[12px] font-semibold tracking-tight"
+                />
+                <StellarLogo className="w-4 h-4 text-neutral-700 dark:text-neutral-300" />
+              </div>
+              <div className="flex items-end justify-between">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-neutral-500">
+                  Soroban Vault
+                </span>
+                <span className="font-mono text-[12px] text-neutral-800 dark:text-neutral-200">
+                  •••• {data?.contract_id ? data.contract_id.slice(-4) : "JCS6"}
+                </span>
+              </div>
+            </motion.div>
+          </div>
+
+          {/* Right Copy */}
+          <div className="lg:col-span-6 space-y-4">
+            <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-neutral-400">
+              02 · Payments
+            </div>
+            <h3 className="text-3xl sm:text-[38px] font-medium tracking-[-0.03em] leading-[1.1] text-[#111111] dark:text-white">
+              Let agents move money, safely.
+            </h3>
+            <p className="text-[15px] leading-relaxed text-neutral-600 dark:text-neutral-400">
+              Accept per-call x402 payments on Stellar Testnet, auto-split every
+              deposit into Operating Cash, Yield Reserve, and Tax Vault, and let
+              agents pay approved vendors under hard Soroban limits.
+            </p>
+            <button
+              type="button"
+              onClick={() => onEnterDashboard("receive")}
+              className="inline-flex items-center gap-2 pt-2 text-[14px] font-medium text-[#111111] dark:text-white hover:opacity-70 transition"
+            >
+              Explore x402 agent payments
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 4 — 03 · MULTIPLE WAYS TO CONNECT (Exact Ramp Agents Icon Matrix) */}
+      <section className="max-w-[1140px] mx-auto px-6 py-24 border-t border-neutral-200/80 dark:border-neutral-800/80">
+        <div className="grid lg:grid-cols-12 gap-12 items-center">
+          <div className="lg:col-span-5 space-y-4">
+            <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-neutral-400">
+              03 · Multiple ways to connect
+            </div>
+            <h3 className="text-3xl sm:text-[38px] font-medium tracking-[-0.03em] leading-[1.1] text-[#111111] dark:text-white">
+              Connect on your terms.
+            </h3>
+            <p className="text-[15px] leading-relaxed text-neutral-600 dark:text-neutral-400">
+              Plug OrbitFlow into AI agents, x402 HTTP endpoints, Freighter or
+              Varial wallets, and Stellar CLI workflows with zero custody lock-in.
+            </p>
+            <button
+              type="button"
+              onClick={() => onEnterDashboard("overview")}
+              className="inline-flex items-center gap-2 pt-2 text-[14px] font-medium text-[#111111] dark:text-white hover:opacity-70 transition"
+            >
+              Open Live Dashboard
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="lg:col-span-7">
+            <div className="grid grid-cols-3 gap-6 max-w-md mx-auto">
+              {[
+                { label: "Claude", icon: <ClaudeLogo className="w-8 h-8" /> },
+                { label: "OpenAI", icon: <OpenAILogo className="w-8 h-8" /> },
+                { label: "Stellar", icon: <StellarLogo className="w-8 h-8" /> },
+                {
+                  label: "x402",
+                  icon: (
+                    <img
+                      src="/logos/x402.png"
+                      alt="x402"
+                      className="w-8 h-8 object-contain dark:invert"
+                    />
+                  ),
+                },
+                { label: "Soroban", icon: <SorobanLogo className="w-8 h-8" /> },
+                {
+                  label: "Freighter",
+                  icon: <FreighterLogo className="w-8 h-8" />,
+                },
+              ].map((item, i) => (
+                <motion.div
+                  key={item.label}
+                  initial={{ opacity: 0, y: 12 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: i * 0.06 }}
+                  whileHover={{ y: -4 }}
+                  className="flex flex-col items-center justify-center gap-2 py-5 rounded-xl border border-transparent hover:border-neutral-200 dark:hover:border-neutral-800 hover:bg-white dark:hover:bg-[#121212] text-neutral-600 dark:text-neutral-400 hover:text-[#111111] dark:hover:text-white transition"
+                >
+                  {item.icon}
+                  <span className="font-mono text-[11px]">{item.label}</span>
+                </motion.div>
+              ))}
+            </div>
+
+            <div className="mt-8 pt-6 border-t border-neutral-200/70 dark:border-neutral-800/70 flex items-center justify-center gap-8 font-mono text-xs text-neutral-500">
+              <span className="inline-flex items-center gap-1.5">
+                <Code2 className="w-3.5 h-3.5" /> API
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Cpu className="w-3.5 h-3.5" /> x402
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Terminal className="w-3.5 h-3.5" /> CLI
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* BOTTOM CTA & FOOTER — Exact Ramp Agents Minimal Editorial Close */}
+      <section className="border-t border-neutral-200/80 dark:border-neutral-800/80 py-20 text-center px-6">
+        <h2 className="text-3xl sm:text-4xl font-medium tracking-[-0.03em] text-[#111111] dark:text-white">
+          Get started
+        </h2>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => onEnterDashboard("overview")}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#E4F222] hover:bg-[#D9E71E] border border-[#D4E218] text-[#111111] text-[14px] font-medium transition"
+          >
+            Open Treasury
+            <ArrowRight className="w-4 h-4" />
+          </button>
+          <a
+            href={
+              data?.contract_explorer_url ||
+              "https://stellar.expert/explorer/testnet/contract/CCYLKXZTIISWNRBT4YQMHBD7XRPC4MSID5VPX2RNUNZACQFNFV3QJCS6"
+            }
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-white dark:bg-[#141414] border border-neutral-200 dark:border-neutral-800 text-[#111111] dark:text-white text-[14px] font-medium hover:bg-neutral-50 dark:hover:bg-neutral-900 transition"
+          >
+            Verify on Stellar Expert ↗
+          </a>
+        </div>
+
+        <footer className="max-w-[1140px] mx-auto mt-16 pt-8 border-t border-neutral-200/70 dark:border-neutral-800/70 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-neutral-500">
+          <div className="flex items-center gap-2">
+            <OrbitFlowLogo
+              className="w-4 h-4"
+              wordmarkClass="text-[14px] font-semibold tracking-tight text-neutral-900 dark:text-white"
+            />
+            <span>· Built on Stellar Soroban Protocol 30</span>
+          </div>
+          <div className="flex items-center gap-5 font-mono text-[11px]">
+            <span>Contract: {contractShort}</span>
+            <span>x402-stellar-v1</span>
+          </div>
+        </footer>
+      </section>
     </div>
   );
 }
