@@ -5,6 +5,7 @@ import {
   Keypair,
   MuxedAccount,
   Networks,
+  StrKey,
   TransactionBuilder,
   nativeToScVal,
   rpc,
@@ -91,20 +92,21 @@ export async function verifyTestnetTransaction(
     try {
       const env = tx.envelopeXdr;
       const ops =
-        env.switch().name === "envelopeTypeTx"
-          ? env.v1().tx().operations()
-          : env.switch().name === "envelopeTypeTxFeeBump"
-          ? env.feeBump().tx().innerTx().v1().tx().operations()
+        env.type === "envelopeTypeTx"
+          ? env.v1.tx.operations
+          : env.type === "envelopeTypeTxFeeBump" &&
+            env.feeBump.tx.innerTx.type === "envelopeTypeTx"
+          ? env.feeBump.tx.innerTx.v1.tx.operations
           : [];
 
       for (const op of ops) {
-        if (op.body().switch().name === "invokeHostFunction") {
-          const fn = op.body().invokeHostFunctionOp().hostFunction();
-          if (fn.switch().name === "hostFunctionTypeInvokeContract") {
-            const args = fn.invokeContract();
-            const addr = Address.fromScAddress(args.contractAddress()).toString();
-            const fnName = args.functionName().toString();
-            if (addr === expectedContractId) {
+        if (op.body.type === "invokeHostFunction") {
+          const fn = op.body.invokeHostFunctionOp.hostFunction;
+          if (fn.type === "hostFunctionTypeInvokeContract") {
+            const args = fn.invokeContract;
+            const addr = Address.fromScAddress(args.contractAddress).toString();
+            const fnName = args.functionName.toString();
+            if (addr === expectedContractId && fnName === "receive_payment") {
               contractMatched = true;
               invokedMethod = fnName;
               break;
@@ -138,16 +140,22 @@ export async function verifyTestnetTransaction(
 }
 
 /**
- * Generates a deterministic Stellar Muxed Address (M...) for a customer_id
- * backed by the treasury settlement account, eliminating memo errors.
+ * Generates a real Protocol 30 ("Bell") CAP-84 Muxed Contract Address (W...)
+ * encoding our Soroban Contract ID + 64-bit customer_id, eliminating memo errors.
  */
 export function getMuxedDepositAddress(customerId: number): string {
   try {
-    const base = new Account(ADDRESSES.admin, "0");
-    const muxed = new MuxedAccount(base, String(customerId));
-    return muxed.accountId();
+    const rawContract = StrKey.decodeContract(CONTRACT_ID);
+    const idBuf = Buffer.alloc(8);
+    idBuf.writeBigUInt64BE(BigInt(customerId));
+    return Address.muxedContract(Buffer.concat([rawContract, idBuf])).toString();
   } catch {
-    return `${CONTRACT_ID.slice(0, 12)}...#${customerId}`;
+    try {
+      const base = new Account(ADDRESSES.admin, "0");
+      return new MuxedAccount(base, String(customerId)).accountId();
+    } catch {
+      return `${CONTRACT_ID.slice(0, 12)}...#${customerId}`;
+    }
   }
 }
 

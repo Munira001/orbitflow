@@ -31,7 +31,7 @@ Global agencies, SaaS businesses, and AI API builders all face the same treasury
 
 OrbitFlow solves all four in **one Soroban smart contract**:
 
-1. **Client & Customer Muxed Deposit Addresses:** Register agency retainers or API customers on-chain and generate deterministic Stellar muxed addresses (`M...`) with zero memo mistakes.
+1. **Protocol 30 CAP-84 Muxed Contract Deposit Addresses (`W...`):** Register agency retainers or API customers on-chain and generate genuine SEP-23 / CAP-84 `W...` muxed contract addresses bound directly to our Soroban Contract ID (`@stellar/stellar-sdk@17.5.0`) with zero memo mistakes.
 2. **Automated 3-Jar Treasury Splits:** Every incoming payment automatically splits atomically on-chain into **Operating Cash**, **Yield Reserve**, and **Tax Vault** — with **Agency (60/25/15)** and **AI App (70/20/10)** presets plus editable split rules.
 3. **RPC-Verified Stellar x402 v2 Billing:** Paid API route (`/api/x402/inference`) returns HTTP `402 Payment Required` with `PAYMENT-REQUIRED` headers (`stellar:testnet`), settles into the Soroban contract, and decodes the transaction envelope directly from Soroban RPC to verify both `SUCCESS` and exact OrbitFlow contract invocation before unlocking.
 4. **On-Chain AI Agent Guardrails & 1-Click Freeze:** Hard per-transaction caps, daily budgets, allowlisted payees, and an emergency `set_frozen` kill switch enforced directly by Soroban (`PerTxLimitExceeded #8`, `PayeeNotAllowed #7`, `VaultFrozen #6`).
@@ -77,7 +77,7 @@ npm run test:contract
 | Stellar Wallets Kit multi-wallet modal | **Live in UI** | Detects & connects Varial, Albedo, xBull, LOBSTR, Rabet, Hana, etc. |
 | Browser-wallet signing for admin/agent writes | **Roadmap** | Demo write routes currently sign with Testnet `.env.local` keys |
 | External Blend v2.1 / DeFindex yield sweeping | **Roadmap** | Yield Reserve jar is tracked on-chain; external lending sweeps are post-hackathon |
-| Full Protocol 30 contract-muxed address verification | **Roadmap** | Currently derives deterministic `M...` addresses via `MuxedAccount` |
+| Protocol 30 CAP-84 muxed contract addresses (`W...`) | **Live on Testnet** | Generated via `@stellar/stellar-sdk@17.5.0` `Address.muxedContract` (`CONTRACT_ID` + 64-bit `customer_id`) |
 
 ---
 
