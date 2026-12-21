@@ -164,9 +164,16 @@ npm run test:contract
 | Live Multi-Provider AI Treasury Agent | **Live on Testnet** | Built-in **ASI:One (`asi1-mini`)** + BYOK **Claude**, **OpenAI**, and **DeepSeek** executing real Soroban spends |
 | x402 v2 challenge + Soroban RPC envelope verification | **Live on Testnet** | Decodes XDR from Soroban RPC to verify `SUCCESS`, exact `CONTRACT_ID`, and `receive_payment` |
 | Browser-wallet Soroban signing (`StellarWalletsKit`) | **Live on Testnet** | Connected wallets sign real `receive_payment` XDR + 1-click Testnet Friendbot funding |
-| Native Mainnet `USDC` / `PYUSD` / `EURC` deployment | **Roadmap** | Contract uses token-agnostic SAC (`token::Client`); Testnet demo uses native XLM SAC for frictionless Friendbot testing |
+| Native Mainnet `USDC` / `PYUSD` / `EURC` deployment | **Ready (`deploy:mainnet`)** | Token-agnostic SAC contract + 1-command `scripts/deploy-mainnet.sh` (`npm run deploy:mainnet`) pre-wired for native Circle USDC (`CCW67T…MI75`); live deployment follows pre-Mainnet audit |
 | OpenZeppelin x402 Facilitator (gasless relay) & `x402-MCP` | **Roadmap** | Direct Soroban RPC settlement is live today; gasless facilitator relay and MCP tool wrapping are next |
 | Automated Blend v2.1 / DeFindex yield sweeping | **Roadmap** | Yield Reserve balance is segregated and tracked on-chain; automated lending sweeps are post-hackathon |
+
+---
+
+## Security & Mainnet Path
+
+- **Security Policy:** See [`SECURITY.md`](./SECURITY.md) for Soroban on-chain invariants (admin `require_auth`, `10,000` bps split integrity, per-tx/daily caps, allowlist, Emergency Freeze), non-custodial wallet signing, session-only BYOK AI keys, strict x402 RPC verification, and private vulnerability reporting.
+- **1-Command Mainnet USDC Script:** [`scripts/deploy-mainnet.sh`](./scripts/deploy-mainnet.sh) (`npm run deploy:mainnet`) builds the WASM and deploys the token-agnostic Soroban treasury targeting Circle's native Mainnet USDC SAC (`CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75`) once funded and audited.
 
 ---
 
@@ -175,10 +182,12 @@ npm run test:contract
 ```text
 contracts/orbitflow_treasury/   # Rust Soroban smart contract (Protocol 30) + 3 unit tests
 docs/screenshots/               # Live production screenshots embedded in README
+scripts/deploy-mainnet.sh       # 1-command Mainnet Circle USDC Soroban deployment script
 web/src/app/api/agent/          # Multi-provider live LLM AI Treasury Agent (/api/agent/run)
 web/src/app/api/treasury/       # 6 Soroban RPC treasury management API routes
 web/src/app/api/x402/           # HTTP 402 challenge, RPC verifier, wallet XDR prepare & submit
 web/src/components/             # Stellar Warm Beige UI, Dashboard, Wallet modal & How It Works
+SECURITY.md                     # On-chain invariants, non-custodial guarantees & disclosure policy
 AGENTS.md                       # Machine-verifiable setup & curl test commands for judges
 ```
 
