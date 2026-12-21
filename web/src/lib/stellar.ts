@@ -60,6 +60,34 @@ export function explorerContractUrl(id: string = CONTRACT_ID): string {
 }
 
 /**
+ * Verifies a transaction hash directly against Stellar Testnet Soroban RPC.
+ * Returns { verified: true, ledger } only when the tx succeeded on-chain.
+ */
+export async function verifyTestnetTransaction(txHash: string): Promise<{
+  verified: boolean;
+  status: string;
+  ledger?: number;
+}> {
+  if (!/^[0-9a-fA-F]{64}$/.test(txHash.trim())) {
+    return { verified: false, status: "INVALID_HASH_FORMAT" };
+  }
+  try {
+    const server = new rpc.Server(STELLAR_RPC_URL);
+    const tx = await server.getTransaction(txHash.trim());
+    if (tx.status === rpc.Api.GetTransactionStatus.SUCCESS) {
+      return {
+        verified: true,
+        status: "SUCCESS",
+        ledger: tx.ledger,
+      };
+    }
+    return { verified: false, status: tx.status };
+  } catch {
+    return { verified: false, status: "RPC_ERROR" };
+  }
+}
+
+/**
  * Generates a deterministic Stellar Muxed Address (M...) for a customer_id
  * backed by the treasury settlement account, eliminating memo errors.
  */

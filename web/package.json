@@ -8,6 +8,7 @@
     "start": "next start -p 3000"
   },
   "dependencies": {
+    "@creit.tech/stellar-wallets-kit": "^2.8.0",
     "@stellar/freighter-api": "^6.0.2",
     "@stellar/stellar-sdk": "^14.0.0",
     "framer-motion": "^15.0.3",
