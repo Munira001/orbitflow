@@ -124,14 +124,17 @@ export function WalletConnectButton({
       .then((kit) => kit.refreshSupportedWallets())
       .then((supported) => {
         if (!active || !Array.isArray(supported) || supported.length === 0) return;
-        const mapped: WalletEntry[] = supported.slice(0, 8).map((w) => ({
-          id: w.id,
-          name: w.name,
-          type: w.isAvailable ? "Ready to connect" : "Install wallet",
-          url: w.url || "https://stellar.org/wallets",
-          icon: w.icon,
-          isAvailable: Boolean(w.isAvailable),
-        }));
+        const mapped: WalletEntry[] = supported
+          .map((w) => ({
+            id: w.id,
+            name: w.name,
+            type: w.isAvailable ? "Opens wallet popup" : "Extension not installed",
+            url: w.url || "https://stellar.org/wallets",
+            icon: w.icon,
+            isAvailable: Boolean(w.isAvailable),
+          }))
+          .sort((a, b) => Number(b.isAvailable) - Number(a.isAvailable))
+          .slice(0, 8);
         setWallets(mapped);
       })
       .catch(() => {
@@ -144,6 +147,13 @@ export function WalletConnectButton({
 
   async function handleSelectWallet(wallet: WalletEntry) {
     setError(null);
+    if (!wallet.isAvailable) {
+      window.open(wallet.url, "_blank", "noopener,noreferrer");
+      setError(
+        `${wallet.name} isn't installed in this browser yet — opened its official install page. Once installed, clicking ${wallet.name} opens its unlock popup directly. Or click Albedo / xBull above to open a wallet popup now.`
+      );
+      return;
+    }
     setConnectingId(wallet.id);
     try {
       const kit = await initKit();
@@ -159,7 +169,7 @@ export function WalletConnectButton({
       const msg =
         e instanceof Error
           ? e.message
-          : `${wallet.name} could not connect. Make sure it is installed and unlocked.`;
+          : `${wallet.name} popup was closed or blocked. Allow popups for this site and try again.`;
       setError(msg);
     } finally {
       setConnectingId(null);
@@ -276,7 +286,7 @@ export function WalletConnectButton({
                 {wallets.map((w) => (
                   <div
                     key={w.id}
-                    className="flex items-center justify-between p-3 rounded-xl border border-zinc-200/90 dark:border-zinc-800 hover:border-emerald-300 dark:hover:border-emerald-800 bg-white dark:bg-[#161619] transition"
+                    className="flex items-center justify-between p-3 rounded-xl border border-[#E5E0D5] dark:border-zinc-800 hover:border-[#0F0F0F] dark:hover:border-[#FDDA24] bg-white dark:bg-[#161619] transition"
                   >
                     <button
                       type="button"
@@ -304,13 +314,13 @@ export function WalletConnectButton({
                         </div>
                       </div>
                       <span
-                        className={`font-mono text-[10px] px-2 py-0.5 rounded-full ${
+                        className={`font-mono text-[10px] px-2.5 py-0.5 rounded-full font-semibold ${
                           w.isAvailable
-                            ? "bg-emerald-50 dark:bg-emerald-950/60 text-[#047857] dark:text-emerald-300"
-                            : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500"
+                            ? "bg-[#FDDA24] text-[#0F0F0F]"
+                            : "bg-[#F6F5F0] dark:bg-zinc-800 text-zinc-500 border border-[#E5E0D5] dark:border-zinc-700"
                         }`}
                       >
-                        {w.isAvailable ? "Ready" : "Connect"}
+                        {w.isAvailable ? "Open" : "Install"}
                       </span>
                     </button>
                     <a
@@ -318,7 +328,7 @@ export function WalletConnectButton({
                       target="_blank"
                       rel="noreferrer"
                       title={`Get ${w.name}`}
-                      className="p-1.5 rounded-lg text-zinc-400 hover:text-[#047857] dark:hover:text-emerald-400"
+                      className="p-1.5 rounded-lg text-zinc-400 hover:text-[#0F0F0F] dark:hover:text-[#FDDA24]"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
                     </a>
