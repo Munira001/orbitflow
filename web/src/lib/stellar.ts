@@ -331,6 +331,76 @@ export async function invokeContract(
   };
 }
 
+/**
+ * Builds and simulates an unsigned Soroban contract call for a connected
+ * browser wallet (Varial / Albedo / xBull / Hana / etc.) to sign client-side.
+ */
+export async function prepareUnsignedContractTx(
+  sourceAddress: string,
+  method: string,
+  args: xdr.ScVal[] = []
+): Promise<{ xdr: string; networkPassphrase: string }> {
+  const server = getRpcServer();
+  const sourceAccount = await server.getAccount(sourceAddress);
+  const contract = new Contract(CONTRACT_ID);
+
+  const tx = new TransactionBuilder(sourceAccount, {
+    fee: "10000",
+    networkPassphrase: NETWORK_PASSPHRASE,
+  })
+    .addOperation(contract.call(method, ...args))
+    .setTimeout(180)
+    .build();
+
+  const sim = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(sim)) {
+    throw new Error(sim.error);
+  }
+
+  const prepared = rpc.assembleTransaction(tx, sim).build();
+  return {
+    xdr: prepared.toXDR(),
+    networkPassphrase: NETWORK_PASSPHRASE,
+  };
+}
+
+/**
+ * Submits a client-signed Soroban transaction XDR to Stellar Testnet RPC
+ * and polls until finality.
+ */
+export async function submitSignedContractTx(
+  signedXdr: string
+): Promise<{ hash: string; explorerUrl: string; result: unknown }> {
+  const server = getRpcServer();
+  const parsed = TransactionBuilder.fromXDR(signedXdr, NETWORK_PASSPHRASE);
+  const sent = await server.sendTransaction(parsed);
+  if (sent.status === "ERROR") {
+    throw new Error(`Transaction rejected: ${JSON.stringify(sent.errorResult)}`);
+  }
+
+  let status = await server.getTransaction(sent.hash);
+  let attempts = 0;
+  while (status.status === rpc.Api.GetTransactionStatus.NOT_FOUND && attempts < 25) {
+    await new Promise((r) => setTimeout(r, 1000));
+    status = await server.getTransaction(sent.hash);
+    attempts++;
+  }
+
+  if (status.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
+    throw new Error(`Transaction failed with status: ${status.status}`);
+  }
+
+  const result = status.returnValue
+    ? serializeBigInts(scValToNative(status.returnValue))
+    : null;
+
+  return {
+    hash: sent.hash,
+    explorerUrl: explorerTxUrl(sent.hash),
+    result,
+  };
+}
+
 export const sc = {
   addr: (a: string) => new Address(a).toScVal(),
   u64: (n: number | bigint) => nativeToScVal(BigInt(n), { type: "u64" }),

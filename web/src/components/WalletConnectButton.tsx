@@ -87,6 +87,33 @@ function shortAddr(addr: string) {
 
 let kitReady = false;
 
+export async function signWalletTransaction(
+  xdr: string,
+  address: string,
+  networkPassphrase?: string
+): Promise<string> {
+  const [{ StellarWalletsKit }, { defaultModules }, { Networks }] =
+    await Promise.all([
+      import("@creit.tech/stellar-wallets-kit/sdk"),
+      import("@creit.tech/stellar-wallets-kit/modules/utils"),
+      import("@creit.tech/stellar-wallets-kit/types"),
+    ]);
+
+  if (!kitReady) {
+    StellarWalletsKit.init({
+      modules: defaultModules(),
+      network: Networks.TESTNET,
+    });
+    kitReady = true;
+  }
+
+  const res = await StellarWalletsKit.signTransaction(xdr, {
+    address,
+    networkPassphrase: networkPassphrase || Networks.TESTNET,
+  });
+  return res.signedTxXdr;
+}
+
 export function WalletConnectButton({
   connectedAddress,
   onConnectWallet,

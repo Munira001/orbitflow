@@ -23,7 +23,10 @@ import {
 import type { ActivityProof, TreasuryResponse } from "@/types/treasury";
 import { LandingView } from "./LandingView";
 import { OrbitFlowLogo, SorobanLogo, StellarLogo, X402Logo } from "./BrandLogos";
-import { WalletConnectButton } from "./WalletConnectButton";
+import {
+  WalletConnectButton,
+  signWalletTransaction,
+} from "./WalletConnectButton";
 
 type TabId = "overview" | "receive" | "agent" | "ledger";
 
@@ -268,6 +271,120 @@ export function OrbitFlowApp() {
           detail: json.message || json.error,
         });
       }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleFundConnectedWallet = async () => {
+    if (!connectedAddress) return;
+    setBusyAction("friendbot");
+    try {
+      const res = await fetch(
+        `https://friendbot.stellar.org?addr=${encodeURIComponent(connectedAddress)}`
+      );
+      if (res.ok) {
+        addProof({
+          title: "Connected Wallet Funded (Testnet)",
+          status: "SETTLED",
+          detail: `Friendbot sent 10,000 Testnet XLM to ${shortAddr(connectedAddress)}. You can now sign real x402 payments from your wallet.`,
+        });
+      } else {
+        const text = await res.text();
+        addProof({
+          title: "Wallet Already Funded or Friendbot Busy",
+          status: "SETTLED",
+          detail: /createAccountAlreadyExist/i.test(text)
+            ? `${shortAddr(connectedAddress)} is already funded on Stellar Testnet and ready to sign.`
+            : "Friendbot returned a non-200 response; if already funded, you can sign immediately.",
+        });
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleRunWalletX402Payment = async () => {
+    if (!connectedAddress) return;
+    setBusyAction("x402-wallet");
+    try {
+      const challengeRes = await fetch(
+        `/api/x402/inference?customer_id=${payCustomerId}&amount_xlm=${payAmount}`
+      );
+      const challengeJson = await challengeRes.json();
+      setX402Trace({ challenge: challengeJson });
+
+      const prepRes = await fetch("/api/x402/prepare", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          payer: connectedAddress,
+          customer_id: payCustomerId,
+          amount_xlm: Number(payAmount),
+          reference: `x402:wallet-${payCustomerId}`,
+        }),
+      });
+      const prepJson = await prepRes.json();
+      if (!prepJson.ok) {
+        addProof({
+          title: "Wallet Payment Preparation Failed",
+          status: "BLOCKED",
+          detail: prepJson.message || prepJson.error,
+        });
+        return;
+      }
+
+      const signedXdr = await signWalletTransaction(
+        prepJson.xdr,
+        connectedAddress,
+        prepJson.networkPassphrase
+      );
+
+      const submitRes = await fetch("/api/x402/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ signedXdr }),
+      });
+      const submitJson = await submitRes.json();
+      if (!submitJson.ok) {
+        addProof({
+          title: "Wallet Transaction Rejected",
+          status: "BLOCKED",
+          detail: submitJson.message || submitJson.error,
+        });
+        return;
+      }
+
+      const unlockRes = await fetch(
+        `/api/x402/inference?customer_id=${payCustomerId}&amount_xlm=${payAmount}`,
+        { headers: { "PAYMENT-SIGNATURE": submitJson.hash } }
+      );
+      const unlockJson = await unlockRes.json();
+
+      setX402Trace({
+        challenge: challengeJson,
+        settlement: {
+          hash: submitJson.hash,
+          explorerUrl: submitJson.explorerUrl,
+          amount_xlm: Number(payAmount),
+        },
+        unlocked: unlockJson,
+      });
+
+      addProof({
+        title: `Wallet-Signed x402 Payment Settled (${payAmount} XLM)`,
+        status: "SETTLED",
+        detail: `Signed by ${shortAddr(connectedAddress)} · Customer #${payCustomerId} · Auto-split into 3 jars on Stellar Testnet`,
+        hash: submitJson.hash,
+        explorerUrl: submitJson.explorerUrl,
+      });
+      await fetchState();
+    } catch (err) {
+      addProof({
+        title: "Wallet Signing Cancelled or Failed",
+        status: "BLOCKED",
+        detail: err instanceof Error ? err.message : "Wallet signing was cancelled.",
+      });
     } finally {
       setBusyAction(null);
     }
@@ -969,16 +1086,54 @@ export function OrbitFlowApp() {
                       </div>
                     </div>
 
-                    <button
-                      onClick={handleRunX402Payment}
-                      disabled={busyAction !== null}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md text-xs font-medium bg-[#111113] text-white dark:bg-[#F4F4F5] dark:text-[#0A0A0B] hover:opacity-90 disabled:opacity-50"
-                    >
-                      <Terminal className="w-3.5 h-3.5" />
-                      {busyAction === "x402"
-                        ? "Settling on Stellar Testnet (~5s)…"
-                        : `Run Live x402 Payment (${payAmount} XLM)`}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      {connectedAddress ? (
+                        <>
+                          <button
+                            onClick={handleRunWalletX402Payment}
+                            disabled={busyAction !== null}
+                            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md text-xs font-medium bg-[#0F0F0F] text-white dark:bg-[#FDDA24] dark:text-[#0F0F0F] hover:opacity-90 disabled:opacity-50"
+                          >
+                            <Terminal className="w-3.5 h-3.5" />
+                            {busyAction === "x402-wallet"
+                              ? "Waiting for Wallet Signature & Finality…"
+                              : `Sign & Pay with My Wallet (${payAmount} XLM)`}
+                          </button>
+                          <button
+                            onClick={handleFundConnectedWallet}
+                            disabled={busyAction !== null}
+                            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-md text-xs font-medium border border-[#E5E0D5] dark:border-zinc-700 hover:bg-[#F6F5F0] dark:hover:bg-zinc-900 disabled:opacity-50"
+                          >
+                            {busyAction === "friendbot"
+                              ? "Funding via Friendbot…"
+                              : "Fund Wallet (Testnet Friendbot)"}
+                          </button>
+                          <button
+                            onClick={handleRunX402Payment}
+                            disabled={busyAction !== null}
+                            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-md text-xs font-mono text-zinc-500 hover:text-[#0F0F0F] dark:hover:text-white disabled:opacity-50"
+                          >
+                            {busyAction === "x402" ? "Settling…" : "Use Demo Payer"}
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            onClick={handleRunX402Payment}
+                            disabled={busyAction !== null}
+                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md text-xs font-medium bg-[#0F0F0F] text-white dark:bg-[#FDDA24] dark:text-[#0F0F0F] hover:opacity-90 disabled:opacity-50"
+                          >
+                            <Terminal className="w-3.5 h-3.5" />
+                            {busyAction === "x402"
+                              ? "Settling on Stellar Testnet (~5s)…"
+                              : `Run Live x402 Payment (${payAmount} XLM)`}
+                          </button>
+                          <span className="text-[11px] text-zinc-500">
+                            Or connect Albedo, xBull, or Varial in the top bar to sign directly from your own wallet.
+                          </span>
+                        </>
+                      )}
+                    </div>
 
                     {x402Trace && (
                       <motion.div

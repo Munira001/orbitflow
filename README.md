@@ -76,7 +76,7 @@ npm run test:contract
 | AI agent caps, payee allowlist & emergency freeze | **Live on Testnet** | Enforced inside `contracts/orbitflow_treasury/src/lib.rs` |
 | x402 v2 challenge & Soroban RPC envelope verification | **Live on Testnet** | Verifies tx `SUCCESS` + exact `CONTRACT_ID` invocation on Soroban RPC |
 | Stellar Wallets Kit multi-wallet modal | **Live in UI** | Detects & connects Varial, Albedo, xBull, LOBSTR, Rabet, Hana, etc. |
-| Browser-wallet signing for admin/agent writes | **Roadmap** | Demo write routes currently sign with Testnet `.env.local` keys |
+| Browser-wallet signing for x402 payments | **Live on Testnet** | Connected wallets sign real `receive_payment` Soroban XDR via `StellarWalletsKit.signTransaction` (`/api/x402/prepare` + `/api/x402/submit`); Testnet Friendbot funding built in |
 | External Blend v2.1 / DeFindex yield sweeping | **Roadmap** | Yield Reserve jar is tracked on-chain; external lending sweeps are post-hackathon |
 | Protocol 30 CAP-84 muxed contract addresses (`W...`) | **Live on Testnet** | Generated via `@stellar/stellar-sdk@17.5.0` `Address.muxedContract` (`CONTRACT_ID` + 64-bit `customer_id`) |
 
