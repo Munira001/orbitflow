@@ -154,7 +154,7 @@ export function OrbitFlowApp() {
       const json = await res.json();
       if (json.ok) {
         addProof({
-          title: `Switched to ${preset === "Agency" ? "Agency" : "AI App"} Preset`,
+          title: `Switched to ${preset === "Agency" ? "Agencies & Freelancers" : "AI App"} Preset`,
           status: "SETTLED",
           detail: `On-chain split rules updated to ${nextOp}% / ${nextYield}% / ${nextTax}%`,
           hash: json.hash,
@@ -485,7 +485,7 @@ export function OrbitFlowApp() {
           <div className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 space-y-1">
             <div className="flex items-center justify-between">
               <span>NETWORK</span>
-              <span className="text-emerald-700 dark:text-emerald-400">TESTNET</span>
+              <span className="text-[#0F0F0F] dark:text-[#FDDA24] font-semibold">TESTNET</span>
             </div>
             {data && (
               <a
@@ -534,7 +534,7 @@ export function OrbitFlowApp() {
                     : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
                 }`}
               >
-                Agency
+                Agencies &amp; Freelancers
               </button>
             </div>
           </div>
@@ -1253,7 +1253,7 @@ export function OrbitFlowApp() {
                         <button
                           onClick={() => handleAgentSpend("valid", Number(customAgentAmount))}
                           disabled={busyAction !== null}
-                          className="px-3.5 py-1.5 rounded-md text-xs font-medium bg-emerald-700 text-white hover:bg-emerald-800 disabled:opacity-50"
+                          className="px-3.5 py-1.5 rounded-md text-xs font-medium bg-[#0F0F0F] hover:bg-[#262626] dark:bg-[#FDDA24] dark:hover:bg-[#f2cc12] text-white dark:text-[#0F0F0F] disabled:opacity-50"
                         >
                           {busyAction === "agent-valid" ? "Settling…" : "Execute Spend"}
                         </button>

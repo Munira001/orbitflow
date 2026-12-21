@@ -336,7 +336,7 @@ export function LandingView({
                           : "text-zinc-400 hover:text-white"
                       }`}
                     >
-                      Agency
+                      Agencies &amp; Freelancers
                     </button>
                     <button
                       type="button"
@@ -726,16 +726,43 @@ export function LandingView({
       </section>
 
       {/* CLEAN FOOTER */}
-      <footer className="border-t border-zinc-200/75 dark:border-zinc-800/80 py-10 px-6">
-        <div className="max-w-[1140px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
-          <div className="flex items-center gap-2">
+      <footer className="border-t border-[#E5E0D5] dark:border-zinc-800/80 py-10 px-6">
+        <div className="max-w-[1140px] mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
+          <div className="flex flex-wrap items-center gap-2">
             <OrbitFlowLogo
               className="w-4 h-4 text-[#0F0F0F] dark:text-[#FDDA24]"
               wordmarkClass="text-[14px] font-semibold tracking-tight text-[#18181B] dark:text-white"
             />
-            <span>· Stellar Soroban Protocol 30</span>
+            <span>· © 2026 OrbitFlow · MIT License</span>
           </div>
-          <div className="flex items-center gap-5 font-mono text-[11px]">
+          <div className="flex flex-wrap items-center gap-5 font-mono text-[11px]">
+            <a
+              href="/docs"
+              className="hover:text-[#0F0F0F] dark:hover:text-[#FDDA24] transition"
+            >
+              Docs
+            </a>
+            <a
+              href="https://github.com/Munira001/orbitflow"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 hover:text-[#0F0F0F] dark:hover:text-[#FDDA24] transition"
+            >
+              GitHub
+              <ExternalLink className="w-3 h-3" />
+            </a>
+            <a
+              href="/terms"
+              className="hover:text-[#0F0F0F] dark:hover:text-[#FDDA24] transition"
+            >
+              Terms
+            </a>
+            <a
+              href="/privacy"
+              className="hover:text-[#0F0F0F] dark:hover:text-[#FDDA24] transition"
+            >
+              Privacy
+            </a>
             <a
               href={
                 data?.contract_explorer_url ||
@@ -743,12 +770,11 @@ export function LandingView({
               }
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 hover:text-[#0F0F0F] dark:hover:text-[#FDDA24]"
+              className="inline-flex items-center gap-1 hover:text-[#0F0F0F] dark:hover:text-[#FDDA24] transition"
             >
               Contract {contractShort}
               <ExternalLink className="w-3 h-3" />
             </a>
-            <span>x402-stellar-v2</span>
           </div>
         </div>
       </footer>
