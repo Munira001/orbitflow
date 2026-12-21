@@ -117,6 +117,12 @@ export function LandingView({
           </button>
 
           <nav className="hidden md:flex items-center gap-1.5 text-[13px] text-zinc-600 dark:text-zinc-400">
+            <a
+              href="#how-it-works"
+              className="px-3 py-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800/70 hover:text-[#18181B] dark:hover:text-white transition font-medium"
+            >
+              How it works
+            </a>
             {[
               { label: "Treasury", tab: "overview" as const },
               { label: "x402 Billing", tab: "receive" as const },
@@ -722,6 +728,83 @@ export function LandingView({
               </button>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* SECTION 3 — HOW IT WORKS (4-STEP GUIDE FOR NEW USERS) */}
+      <section
+        id="how-it-works"
+        className="max-w-[1140px] mx-auto px-6 py-20 border-t border-[#E5E0D5] dark:border-zinc-800/80"
+      >
+        <div className="max-w-2xl mb-12">
+          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-500">
+            How It Works
+          </div>
+          <h2 className="mt-2 text-3xl sm:text-[38px] font-medium tracking-[-0.03em] leading-[1.08] text-[#0F0F0F] dark:text-white">
+            From wallet connect to automated Stellar treasury in 4 steps.
+          </h2>
+          <p className="mt-3 text-[15px] text-zinc-500 dark:text-zinc-400">
+            Built for freelancers, global agencies, SaaS teams, and AI apps —
+            every step executes live on Stellar Soroban Protocol 30.
+          </p>
+        </div>
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {[
+            {
+              step: "01",
+              title: "Connect Stellar Wallet",
+              body: "Sign in with Albedo, xBull, Varial (Freighter), LOBSTR, Hana, or Rabet — no email or password needed. Pick Agencies & Freelancers (60/25/15) or AI App (70/20/10).",
+              action: "Open Treasury",
+              tab: "overview" as const,
+            },
+            {
+              step: "02",
+              title: "Issue W… Client Addresses",
+              body: "Register each client or API customer on-chain to generate a unique Protocol 30 CAP-84 W… muxed contract deposit address with zero memo errors.",
+              action: "Register Client",
+              tab: "receive" as const,
+            },
+            {
+              step: "03",
+              title: "Settle x402 & Auto-Split",
+              body: "Clients or AI callers pay via Stellar x402 (HTTP 402 -> wallet signature -> Soroban RPC verification). Every deposit splits atomically into Operating, Yield, and Tax jars.",
+              action: "Try x402 Billing",
+              tab: "receive" as const,
+            },
+            {
+              step: "04",
+              title: "Control AI Agents On-Chain",
+              body: "Set hard per-transaction caps, daily budgets, and approved vendor allowlists enforced by Soroban — plus a 1-click Freeze switch and full Stellar Expert audit ledger.",
+              action: "Agent Controls",
+              tab: "agent" as const,
+            },
+          ].map((item) => (
+            <div
+              key={item.step}
+              className="rounded-2xl border border-[#E5E0D5] dark:border-zinc-800 bg-white dark:bg-[#141414] p-6 flex flex-col justify-between gap-5"
+            >
+              <div>
+                <div className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#F6F5F0] dark:bg-zinc-900 border border-[#E5E0D5] dark:border-zinc-800 font-mono text-[11px] font-semibold text-[#0F0F0F] dark:text-[#FDDA24]">
+                  {item.step}
+                </div>
+                <h3 className="mt-4 text-[16px] font-semibold tracking-tight text-[#0F0F0F] dark:text-white">
+                  {item.title}
+                </h3>
+                <p className="mt-2 text-[13px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+                  {item.body}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onEnterDashboard(item.tab)}
+                className="inline-flex items-center gap-1.5 text-[12px] font-mono font-medium text-[#0F0F0F] dark:text-[#FDDA24] hover:opacity-70 transition"
+              >
+                {item.action}
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
         </div>
       </section>
 
