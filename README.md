@@ -5,11 +5,12 @@
 ### Programmable Business Treasury, Protocol 30 `W…` Muxed Deposits, RPC-Verified x402 Billing & On-Chain AI Agent Guardrails on Stellar
 
 [![Live App](https://img.shields.io/badge/Live%20Demo-orbitflow--taupe.vercel.app-0F0F0F?style=for-the-badge&logo=vercel&logoColor=FDDA24)](https://orbitflow-taupe.vercel.app)
+[![Demo Video](https://img.shields.io/badge/90s%20Demo-Watch%20on%20YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/KSf6xWdSi3Q)
 [![Stellar Protocol 30](https://img.shields.io/badge/Stellar-Protocol%2030%20(Bell)-FDDA24?style=for-the-badge&logo=stellar&logoColor=0F0F0F)](https://stellar.expert/explorer/testnet/contract/CCYLKXZTIISWNRBT4YQMHBD7XRPC4MSID5VPX2RNUNZACQFNFV3QJCS6)
 [![Soroban Rust](https://img.shields.io/badge/Soroban-Rust%20Smart%20Contract-18181B?style=for-the-badge&logo=rust&logoColor=white)](./contracts/orbitflow_treasury/src/lib.rs)
 [![x402 v2](https://img.shields.io/badge/Payments-Stellar%20x402%20v2-059669?style=for-the-badge)](./web/src/app/api/x402/inference/route.ts)
 
-[**Launch Live App**](https://orbitflow-taupe.vercel.app) · [**Inspect Contract on Stellar Expert**](https://stellar.expert/explorer/testnet/contract/CCYLKXZTIISWNRBT4YQMHBD7XRPC4MSID5VPX2RNUNZACQFNFV3QJCS6) · [**Stellar Lab**](https://lab.stellar.org/r/testnet/contract/CCYLKXZTIISWNRBT4YQMHBD7XRPC4MSID5VPX2RNUNZACQFNFV3QJCS6) · [**Quick Start**](#-how-to-run-locally-1-command)
+[**Launch Live App**](https://orbitflow-taupe.vercel.app) · [**Watch 90s Demo Video**](https://youtu.be/KSf6xWdSi3Q) · [**Inspect Contract on Stellar Expert**](https://stellar.expert/explorer/testnet/contract/CCYLKXZTIISWNRBT4YQMHBD7XRPC4MSID5VPX2RNUNZACQFNFV3QJCS6) · [**Stellar Lab**](https://lab.stellar.org/r/testnet/contract/CCYLKXZTIISWNRBT4YQMHBD7XRPC4MSID5VPX2RNUNZACQFNFV3QJCS6) · [**Quick Start**](#-how-to-run-locally-1-command)
 
 </div>
 
