@@ -100,6 +100,10 @@ export function OrbitFlowApp() {
     error?: string;
   } | null>(null);
 
+  // Network mode (Testnet live; Mainnet ready to plug in via NEXT_PUBLIC_MAINNET_CONTRACT_ID)
+  const [networkMode, setNetworkMode] = useState<"testnet" | "mainnet">("testnet");
+  const mainnetContractId = process.env.NEXT_PUBLIC_MAINNET_CONTRACT_ID || "";
+
   // Ledger filter
   const [ledgerFilter, setLedgerFilter] = useState<"all" | "deposits" | "agent">("all");
 
@@ -731,6 +735,41 @@ export function OrbitFlowApp() {
                 Agencies &amp; Freelancers
               </button>
             </div>
+
+            <div
+              className="inline-flex items-center rounded-md border border-zinc-200 dark:border-zinc-800 p-0.5 text-[11px]"
+              role="group"
+              aria-label="Stellar Network"
+            >
+              <button
+                type="button"
+                onClick={() => setNetworkMode("testnet")}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded font-medium transition-colors ${
+                  networkMode === "testnet"
+                    ? "bg-[#111113] text-white dark:bg-[#F4F4F5] dark:text-[#0A0A0B]"
+                    : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
+                }`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                Testnet
+              </button>
+              <button
+                type="button"
+                onClick={() => setNetworkMode("mainnet")}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded font-medium transition-colors ${
+                  networkMode === "mainnet"
+                    ? "bg-[#111113] text-white dark:bg-[#F4F4F5] dark:text-[#0A0A0B]"
+                    : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-200"
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    mainnetContractId ? "bg-emerald-500" : "bg-zinc-400 dark:bg-zinc-500"
+                  }`}
+                />
+                Mainnet
+              </button>
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
@@ -781,6 +820,38 @@ export function OrbitFlowApp() {
             </button>
           </div>
         </header>
+
+        {networkMode === "mainnet" && (
+          <div className="px-4 sm:px-8 py-3 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-[#141417] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 text-xs">
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                  Stellar Public Mainnet
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium border border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300">
+                  {mainnetContractId ? "Contract Configured" : "Awaiting Mainnet Contract Deploy"}
+                </span>
+                <span className="text-zinc-500 font-mono text-[11px] truncate">
+                  USDC SAC: CCW67…MI75 · RPC: mainnet.sorobanrpc.com
+                </span>
+              </div>
+              <p className="text-zinc-600 dark:text-zinc-400">
+                {mainnetContractId
+                  ? `Connected to Mainnet contract ${mainnetContractId}.`
+                  : "Same Soroban contract deploys to Mainnet USDC via scripts/deploy-mainnet.sh once funded with XLM. Live transactions below currently settle on Stellar Testnet."}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setNetworkMode("testnet")}
+                className="px-3 py-1.5 rounded-md text-xs font-medium bg-[#111113] text-white dark:bg-[#F4F4F5] dark:text-[#0A0A0B] hover:opacity-90 transition-opacity"
+              >
+                Return to Live Testnet
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Mobile Tab Switcher */}
         <div className="flex md:hidden border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] px-2 overflow-x-auto">
